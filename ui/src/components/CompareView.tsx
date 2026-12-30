@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { MAX_COMPARED } from "../compare-store";
 import { company, type CompanyDetail } from "../data";
 import { fieldLabel } from "../data/field-catalog";
-import { figuresCurrency, GROWTH_FIELDS, KEY_RATIOS, SCORES, Val } from "./CompanyDrawer";
+import { figuresCurrency, GROWTH_FIELDS, hasNoVerdict, KEY_RATIOS, SCORES, Val } from "./CompanyDrawer";
 import { STATEMENT_FIELDS } from "./PeriodTable";
 import { SearchBox } from "./SearchBox";
 
@@ -72,7 +72,9 @@ type Row = [label: string, cell: (detail: CompanyDetail) => ReactNode];
 
 const figure = (field: string): Row => [
   fieldLabel(field),
-  (detail) => <Val column={field} value={latestOf(detail)[field]} />,
+  (detail) => (
+    <Val column={field} value={latestOf(detail)[field]} plain={hasNoVerdict(latestOf(detail), field)} />
+  ),
 ];
 
 const GROUPS: [string, Row[]][] = [

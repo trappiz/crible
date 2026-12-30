@@ -134,6 +134,17 @@ describe("the comparison view", () => {
     expect(rtl.getByText(/across two groups they do not compare/)).toBeInTheDocument();
   });
 
+  it("gives a bank the figures of the distress models without a verdict", async () => {
+    const withSector = (from: CompanyDetail, sector: string) => ({
+      ...from, periods: [{ ...from.periods[0], sector, altman_z: 0.5 }],
+    });
+    companies = { "VOLV-B.ST": withSector(VOLVO, "Industrials"), "SAP.DE": withSector(SAP, "Financials") };
+    await open("#/compare/VOLV-B.ST,SAP.DE");
+    const cells = within(within(table()).getByRole("rowheader", { name: "Altman Z" }).closest("tr")!).getAllByRole("cell");
+    expect(cells.map((cell) => cell.querySelector(".num-bad") !== null)).toEqual([true, false]);
+    expect(cells[1]).toHaveTextContent("0.500");
+  });
+
   it("keeps the other columns when one request fails, and tries that one again", async () => {
     companies["SAP.DE"] = 500;
     await open("#/compare/VOLV-B.ST,SAP.DE");

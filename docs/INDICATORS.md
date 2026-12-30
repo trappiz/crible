@@ -1258,7 +1258,7 @@ financières et l'immobilier ne sont pas notés : les modèles de détresse ne s
 Comme les deux champs de la section 34, il n'est pas dans le snapshot : l'API, la CLI et le serveur
 MCP le calculent à la lecture, pour le dernier exercice uniquement. Un snapshot qui a moins de 5 des
 13 colonnes n'a pas ce champ, le site hébergé non plus, mais son tiroir affiche le verdict.
-## 35. Swedish registers — `insider_net_eur_90d`, `insider_buyers_90d`, `short_interest`
+## 36. Swedish registers — `insider_net_eur_90d`, `insider_buyers_90d`, `short_interest`
 
 **Formula** — `insider_net_eur_90d = Σ purchases − Σ sales` of the last 90 days, in euros at the
 rate of the day of the fetch; `insider_buyers_90d` = the people among the purchases;

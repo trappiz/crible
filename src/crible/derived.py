@@ -9,9 +9,6 @@ census too, which the light dataset does not have. ``invest_signal`` needs the
 score columns (``crible.signal``). The hosted site reads the parquet files in the
 browser and has none of them. A snapshot that has a column of the same name keeps
 its own.
-census too, which the light dataset does not have. The hosted site reads the
-parquet files in the browser and has none. A snapshot that has a column of
-the same name keeps its own.
 
 To add one: name it in DERIVED_FIELDS, the snapshot columns it reads in INPUTS,
 the files in FILES, and fill it in ``derive``.
@@ -24,15 +21,11 @@ from pathlib import Path
 
 import pandas as pd
 
+from crible.finansinspektionen import FI_COLUMNS, REGISTER_FILE, load_register
 from crible.signal import CHECKED, MIN_CHECKS, SIGNAL_INPUTS, invest_signal
 
-DERIVED_FIELDS = ("price_age_days", "avg_turnover_eur", "invest_signal")
-INPUTS = ("symbol", "price_asof", *SIGNAL_INPUTS)
-FILES = ("caps/tradingview.parquet", "mirror/fx/rates.json")
-from crible.finansinspektionen import FI_COLUMNS, REGISTER_FILE, load_register
-
-DERIVED_FIELDS = ("price_age_days", "avg_turnover_eur", *FI_COLUMNS)
-INPUTS = ("symbol", "price_asof", "isin", "company_group")
+DERIVED_FIELDS = ("price_age_days", "avg_turnover_eur", "invest_signal", *FI_COLUMNS)
+INPUTS = ("symbol", "price_asof", "isin", "company_group", *SIGNAL_INPUTS)
 FILES = ("caps/tradingview.parquet", "mirror/fx/rates.json", REGISTER_FILE)
 
 

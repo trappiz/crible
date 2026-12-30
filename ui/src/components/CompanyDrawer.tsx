@@ -241,10 +241,17 @@ function priceAsof(detail: CompanyDetail): string | null {
   return typeof raw === "string" && raw ? raw : null;
 }
 
+// the figure without a verdict, where the model was not made for the sector
+export function hasNoVerdict(latest: Record<string, unknown>, column: string): boolean {
+  return (
+    !distressModelsApply(latest) &&
+    ["altman_z", "altman_z_double_prime", "zmijewski_score", "ohlson_o"].includes(column)
+  );
+}
+
 // a value with its verdict color + glyph (shared thresholds with the grid);
 // booleans keep the plain ✓/✗ path
-function Val({ column, value, plain }: { column: string; value: unknown; plain?: boolean }) {
-export function Val({ column, value }: { column: string; value: unknown }) {
+export function Val({ column, value, plain }: { column: string; value: unknown; plain?: boolean }) {
   if (typeof value === "boolean") return <>{value ? "✓" : "✗"}</>;
   if (plain) return <>{formatCell(column, value).text}</>;
   const { text, className, flag } = formatCell(column, value);
@@ -536,10 +543,7 @@ function DrawerSections({ symbol, detail }: { symbol: string; detail: CompanyDet
   const money = (label: string) => (currency ? `${label} (${currency})` : label);
   const latestOnly = [latest];
   const trading = TRADING_FIELDS.filter((field) => typeof latest[field] === "number");
-  // the figure without a verdict, where the model was not made for the sector
-  const unjudged = (column: string) =>
-    !distressModelsApply(latest) &&
-    ["altman_z", "altman_z_double_prime", "zmijewski_score", "ohlson_o"].includes(column);
+  const unjudged = (column: string) => hasNoVerdict(latest, column);
   const latestLabels = [`latest — ${String(latest.period)}`];
 
   return (
