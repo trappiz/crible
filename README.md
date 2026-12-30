@@ -111,7 +111,8 @@ crible --data-dir ~/.crible-data stats --symbol MC.PA roic gross_margin   # wher
 median, p75, p90, max) and, with `--symbol`, that symbol's value and percentile. The group
 is `--query` (a DSL filter) when given, else the symbol's region×sector (at least 5 rows,
 else the whole universe, the percentile ranks' own rule). The API serves it at
-`GET /api/stats?fields=roic,gross_margin&symbol=MC.PA`.
+`GET /api/stats?fields=roic,gross_margin&symbol=MC.PA` (`&listings=main` counts each company
+once, not once per exchange); the self-hosted company drawer shows it under "Among its peers".
 
 `bootstrap --light` is enough for every screen. `crible bootstrap`, without it, brings the complete
 dataset (2 GB, 4.5 GB on disk): the statements behind the snapshot and the price series, to

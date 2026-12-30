@@ -9,6 +9,7 @@ import { GROUP_ORDER, STARTER_FILTERS, fieldGroup, fieldLabel, isHiddenField } f
 // the drawer pulls its data through ../data; mock it (and PriceChart, which
 // otherwise reaches for the price series) with a single self-contained company
 vi.mock("../data", () => ({
+  peerStats: async () => null,
   company: async () => ({
     profile: { name: "Acme", country: "FR", sector: "Tech" },
     periods: [

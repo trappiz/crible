@@ -17,6 +17,7 @@ const FULL_2025 = {
 };
 
 vi.mock("../data", () => ({
+  peerStats: async () => null,
   company: async () => ({
     profile: { name: "Carrefour SA", country: "FR", sector: "Consumer Staples", currency: "EUR" },
     periods: [

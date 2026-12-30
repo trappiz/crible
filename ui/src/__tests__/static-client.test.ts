@@ -676,3 +676,11 @@ describe("static client — CSV export hardening", () => {
     expect(plus).toBe("'+X,'-minus,FR,Tech,5");
   });
 });
+
+describe("static client — peer stats", () => {
+  it("has none, and starts no query for them", async () => {
+    const { runner, calls } = scriptedRunner();
+    expect(await makeClient(runner).peerStats("AIR.PA", ["roic"])).toBeNull();
+    expect(calls).toEqual([]);
+  });
+});
