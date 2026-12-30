@@ -11,6 +11,7 @@ import {
   type DslErrorDetail,
   type FieldInfo,
   type FunnelCount,
+  type PeerStats,
   type PriceBar,
   type Preset,
   type ProviderInfo,
@@ -109,6 +110,13 @@ export async function prices(symbol: string): Promise<PriceBar[]> {
   return Array.isArray(body) ? (body as PriceBar[]) : [];
 }
 
+export async function peerStats(symbol: string, fields: string[]): Promise<PeerStats | null> {
+  const params = new URLSearchParams({ symbol, fields: fields.join(","), listings: "main" });
+  const response = await fetch(`/api/stats?${params.toString()}`);
+  if (response.status === 404) return null;
+  return okJson<PeerStats>(response);
+}
+
 export async function requestFetch(symbol: string): Promise<FetchQueued> {
   const response = await fetch(`/api/fetch/${encodeURIComponent(symbol)}`, { method: "POST" });
   if (!response.ok) throw await apiError(response, "fetch request refused");
@@ -140,6 +148,7 @@ export const apiClient: DataClient = {
   search,
   fields,
   prices,
+  peerStats,
   requestFetch,
   async exportCsv(query, sort, columns, mainOnly): Promise<CsvExport> {
     // fetched, not navigated to: a 4xx/404 used to replace the app with the

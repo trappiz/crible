@@ -14,6 +14,7 @@ const companyMock = vi.fn(async (_symbol: string): Promise<CompanyDetail | null>
 vi.mock("../data", () => ({
   company: (symbol: string) => companyMock(symbol),
   requestFetch: (symbol: string) => requestFetchMock(symbol),
+  peerStats: async () => null,
   STATIC_MODE: false,
 }));
 vi.mock("../components/PriceChart", () => ({ PriceChart: () => null }));

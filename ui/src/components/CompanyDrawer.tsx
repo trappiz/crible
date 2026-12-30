@@ -15,6 +15,7 @@ import { company, requestFetch, STATIC_MODE, type CompanyDetail } from "../data"
 import { fieldLabel } from "../data/field-catalog";
 import { formatCell, formatNumber } from "../format";
 import { LiveQuote } from "./LiveQuote";
+import { PeerContext } from "./PeerContext";
 import { PeriodRow, PeriodTable, sparsePeriodFlags, STATEMENT_FIELDS } from "./PeriodTable";
 import { PriceChart } from "./PriceChart";
 import { SynthesisBlock } from "./SynthesisBlock";
@@ -523,6 +524,7 @@ function DrawerSections({ symbol, detail }: { symbol: string; detail: CompanyDet
   return (
             <>
               <SynthesisBlock latest={latest} periods={periods} />
+              <PeerContext symbol={symbol} priceAsof={priceAsof(detail)} />
               <h3 id="drawer-statements" tabIndex={-1}>Statements</h3>
               <PeriodTable periods={periods} sparse={sparse}>
                 {STATEMENT_FIELDS.map((field) => (

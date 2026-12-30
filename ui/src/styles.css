@@ -861,6 +861,38 @@ table.inventory td.note {
   font-size: var(--scale-small);
 }
 
+/* among its peers: a mark on a 0–100 line, the median as its middle tick. One
+   neutral color — the place is not a verdict — and the number stands beside it */
+.drawer .peers th[scope="row"] {
+  font-weight: 400;
+}
+
+.drawer .peers .peer-place {
+  white-space: nowrap;
+}
+
+.peer-place svg {
+  overflow: visible; /* the mark at 0 or 100 */
+  vertical-align: middle;
+}
+
+.peer-place span {
+  display: inline-block;
+  min-width: 3ch;
+  margin-left: var(--space-1);
+}
+
+.peer-track,
+.peer-middle {
+  stroke: var(--color-muted);
+  stroke-width: 1;
+}
+
+.peer-mark {
+  stroke: var(--color-accent);
+  stroke-width: 3;
+}
+
 /* zero-result funnel: the per-clause survivor table in the empty state */
 .zero-diagnosis {
   margin-top: var(--space-3);

@@ -436,6 +436,12 @@ export function createStaticClient(options: StaticClientOptions = {}): DataClien
       return rows.map(normalizeRow) as unknown as SearchHit[];
     },
 
+    // the figures of every company, over HTTP, for each drawer opened: too
+    // much for a side note — the drawer goes without the section
+    async peerStats(): Promise<null> {
+      return null;
+    },
+
     restart: () => engine.restart(),
 
     async requestFetch(): Promise<never> {
