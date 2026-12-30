@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased — 2026-12-30 (self-hosted extras)
+
+- **Among its peers**: the company panel sets eleven figures next to the median of its region and
+  sector, with the percentile. Needs the API.
+- **A watchlist**: a star in the grid and the panel, a private note, and a screen of the starred
+  companies. Kept in the browser; exported to and imported from a file.
+- **Compare up to four companies** side by side (`#/compare/A,B`), amounts in euros or with their
+  currency.
+- **Growth implied by the market value**, in the company panel: the growth of free cash flow over ten
+  years that the price assumes, at a discount rate and a terminal growth the reader sets.
+- **Text size and color can be chosen** under Status → Appearance: five sizes, four colors next to
+  the amber, and any other hue on a slider. Kept in the browser.
+- **The invest signal is stricter, and a field**: favorable needs 8 of the 13 checks to have data, and
+  no known loss. Financials and Real Estate are not rated, and their distress models are shown
+  without a verdict. `invest_signal = 'favorable'` filters on it in the API and the CLI.
+- **`avg_turnover_eur` and `price_age_days`**: what trades in a day (30-day average volume), and how
+  old the price is. Worked out when the snapshot is read, so they work on the published dataset.
+- **`crible fetch-fi`**: insider trades and short positions of Swedish companies, opt-in
+  (`docs/DATA-SOURCES.md`). To be scheduled: figures older than 7 days are left out. `--gleif` covers
+  the companies without a recent insider trade.
+- **`crible alert NAME "query"`** tells which companies are new in a screen and which left it since
+  the last run, and posts it to `--url` (ntfy, a webhook). `--dry-run` sends and remembers nothing.
+- The hosted site has none of the new fields: they are the API's and the CLI's.
+
 ## Unreleased — 2026-12-27 (your own storage)
 
 - **Saved presets can be kept on a storage of your own**, and shared between devices: GitHub,
