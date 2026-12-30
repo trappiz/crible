@@ -73,7 +73,6 @@ def test_they_are_screened_like_any_field(runtime) -> None:
     assert _symbols(runtime, "invest_signal IN ('mixed', 'favorable')") == ["VOLV-A.ST"]
     assert _symbols(runtime, "invest_signal = 'not_rated'") == ["SAP.DE"]
     assert set(derived.DERIVED_FIELDS) - set(FI_COLUMNS) <= {f["name"] for f in runtime.fields()}
-    assert set(derived.DERIVED_FIELDS) - set(FI_COLUMNS) <= {f["name"] for f in runtime.fields()}
 
 
 def test_a_field_without_its_source_is_refused_until_it_arrives(runtime, tmp_path) -> None:

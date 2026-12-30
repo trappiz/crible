@@ -1183,8 +1183,8 @@ Dépend du cours : dernier exercice uniquement.
 `price_age_days = today − price_asof`, in calendar days, never below 0
 
 **EN** — Whether a listing can be traded, and whether its price is a recent one:
-`avg_turnover_eur >= 100000 AND price_age_days <= 7`. Unlike every other column they are not in
-the snapshot: the API, the CLI and the MCP server work them out when they read it, for the
+`avg_turnover_eur >= 100000 AND price_age_days <= 7`. Like the fields of sections 35 and 36, and
+unlike every other column, they are not in the snapshot: the API, the CLI and the MCP server work them out when they read it, for the
 latest fiscal period only. A field without its source is refused as an unknown field.
 
 - `avg_turnover_eur` comes from the last cap census (`caps/tradingview.parquet`) and the mirrored
@@ -1198,8 +1198,8 @@ latest fiscal period only. A field without its source is refused as an unknown f
 - The hosted site has neither field: it reads the published files in the browser.
 
 **FR** — Si une ligne s'échange, et si son cours est récent :
-`avg_turnover_eur >= 100000 AND price_age_days <= 7`. Contrairement aux autres colonnes, elles ne
-sont pas dans le snapshot : l'API, la CLI et le serveur MCP les calculent à la lecture, pour le
+`avg_turnover_eur >= 100000 AND price_age_days <= 7`. Comme les champs des sections 35 et 36, et
+contrairement aux autres colonnes, elles ne sont pas dans le snapshot : l'API, la CLI et le serveur MCP les calculent à la lecture, pour le
 dernier exercice uniquement. Un champ dont la source manque est refusé comme un champ inconnu.
 
 - `avg_turnover_eur` vient du dernier recensement des capitalisations
@@ -1258,14 +1258,17 @@ financières et l'immobilier ne sont pas notés : les modèles de détresse ne s
 Comme les deux champs de la section 34, il n'est pas dans le snapshot : l'API, la CLI et le serveur
 MCP le calculent à la lecture, pour le dernier exercice uniquement. Un snapshot qui a moins de 5 des
 13 colonnes n'a pas ce champ, le site hébergé non plus, mais son tiroir affiche le verdict.
+
+---
+
 ## 36. Swedish registers — `insider_net_eur_90d`, `insider_buyers_90d`, `short_interest`
 
 **Formula** — `insider_net_eur_90d = Σ purchases − Σ sales` of the last 90 days, in euros at the
 rate of the day of the fetch; `insider_buyers_90d` = the people among the purchases;
 `short_interest = Σ net short positions above 0.1% / share capital`
 
-**EN** — From two registers of Finansinspektionen, for the companies in them only. Like the two
-fields above they are not in the snapshot and are read next to its latest fiscal period, on an
+**EN** — From two registers of Finansinspektionen, for the companies in them only. Like the
+fields of sections 34 and 35 they are not in the snapshot and are read next to its latest fiscal period, on an
 instance that ran `crible fetch-fi`. **That command has to be scheduled**, once a day for
 instance: figures fetched more than 7 days ago are left out, and a filter on them is then refused
 as an unknown field.
@@ -1281,7 +1284,7 @@ as an unknown field.
   no notification of the last 90 days has no `short_interest`.
 
 **FR** — Tirés de deux registres de Finansinspektionen, pour les seules sociétés qui y figurent.
-Comme les deux champs précédents, ils ne sont pas dans le snapshot et se lisent à côté de son
+Comme les champs des sections 34 et 35, ils ne sont pas dans le snapshot et se lisent à côté de son
 dernier exercice, sur une instance qui a lancé `crible fetch-fi`. **Cette commande est à
 planifier**, une fois par jour par exemple : des chiffres récupérés il y a plus de 7 jours sont
 écartés, et un filtre sur ces champs est alors refusé comme un champ inconnu.
@@ -1296,6 +1299,9 @@ planifier**, une fois par jour par exemple : des chiffres récupérés il y a pl
   reste vide.
 - `crible fetch-fi --gleif` télécharge le fichier GLEIF (environ 200 Mo). Sans lui, une société
   sans déclaration sur les 90 derniers jours n'a pas de `short_interest`.
+
+---
+
 ## Implied growth (company drawer) · Croissance implicite (tiroir société)
 
 **Formula** — the `g` that solves

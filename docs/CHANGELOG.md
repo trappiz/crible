@@ -13,8 +13,8 @@
 - **Text size and color can be chosen** under Status → Appearance: five sizes, four colors next to
   the amber, and any other hue on a slider. Kept in the browser.
 - **The invest signal is stricter, and a field**: favorable needs 8 of the 13 checks to have data, and
-  no known loss. Financials and Real Estate are not rated, and their distress models are shown
-  without a verdict. `invest_signal = 'favorable'` filters on it in the API and the CLI.
+  no known loss. Financials and Real Estate are not rated, and the company panel and
+  the comparison show their distress models without a verdict (the grid still gives one). `invest_signal = 'favorable'` filters on it in the API and the CLI.
 - **`avg_turnover_eur` and `price_age_days`**: what trades in a day (30-day average volume), and how
   old the price is. Worked out when the snapshot is read, so they work on the published dataset.
 - **`crible fetch-fi`**: insider trades and short positions of Swedish companies, opt-in
