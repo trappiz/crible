@@ -14,6 +14,7 @@ import {
 import { company, requestFetch, STATIC_MODE, type CompanyDetail } from "../data";
 import { fieldLabel } from "../data/field-catalog";
 import { formatCell, formatNumber } from "../format";
+import { CompareToggle } from "./CompareToggle";
 import { LiveQuote } from "./LiveQuote";
 import { PeriodRow, PeriodTable, sparsePeriodFlags, STATEMENT_FIELDS } from "./PeriodTable";
 import { PriceChart } from "./PriceChart";
@@ -23,6 +24,9 @@ import { TrendCharts } from "./TrendCharts";
 interface Props {
   symbol: string;
   onClose: () => void;
+  /** the comparison tray, and what changes it */
+  tray?: string[];
+  onTray?: (symbols: string[]) => void;
 }
 
 const PIOTROSKI = [
@@ -69,7 +73,7 @@ const RANK_PILLARS: [string, string, string[]][] = [
 ];
 // each headline score unfolds into its component rows (· prefix strips the
 // score's own column prefix, e.g. piotroski_roa_positive → · roa_positive)
-const SCORES: [string, string, string[]][] = [
+export const SCORES: [string, string, string[]][] = [
   ["Piotroski F", "piotroski_f", PIOTROSKI],
   ["Altman Z", "altman_z", ALTMAN],
   ["Altman Z″ (non-manufacturers)", "altman_z_double_prime", []],
@@ -88,7 +92,7 @@ const CASH_QUALITY = [
   "croic", "cash_runway_years", "net_operating_assets",
 ];
 // the classic ratio families, grouped the way an analyst scans them
-const KEY_RATIOS: [string, string[]][] = [
+export const KEY_RATIOS: [string, string[]][] = [
   ["Valuation", [
     "market_cap", "price_to_earnings_ratio", "peg_ratio", "price_to_book_ratio",
     "ev_to_ebitda_ratio", "ev_to_sales_ratio", "earnings_yield", "free_cash_flow_yield",
@@ -110,7 +114,7 @@ const KEY_RATIOS: [string, string[]][] = [
   ]],
 ];
 // year-over-year trajectory (signed + colored; debt growth reads inverted)
-const GROWTH_FIELDS = [
+export const GROWTH_FIELDS = [
   "revenue_growth", "net_income_growth", "operating_cashflow_growth",
   "free_cash_flow_growth", "total_debt_growth",
   "revenue_cagr_3y", "net_income_cagr_3y",
@@ -231,7 +235,7 @@ function priceAsof(detail: CompanyDetail): string | null {
 
 // a value with its verdict color + glyph (shared thresholds with the grid);
 // booleans keep the plain ✓/✗ path
-function Val({ column, value }: { column: string; value: unknown }) {
+export function Val({ column, value }: { column: string; value: unknown }) {
   if (typeof value === "boolean") return <>{value ? "✓" : "✗"}</>;
   const { text, className, flag } = formatCell(column, value);
   return (
@@ -242,7 +246,7 @@ function Val({ column, value }: { column: string; value: unknown }) {
   );
 }
 
-export function CompanyDrawer({ symbol, onClose }: Props) {
+export function CompanyDrawer({ symbol, onClose, tray = [], onTray }: Props) {
   const [detail, setDetail] = useState<CompanyDetail | null | "loading">("loading");
   const [prefs, setPrefs] = useState<DrawerPrefs>(() => loadDrawerPrefs());
   const [dragging, setDragging] = useState(false);
@@ -450,6 +454,7 @@ export function CompanyDrawer({ symbol, onClose }: Props) {
             <span className="badge">{String(detail.profile.country ?? "?")}</span>
             <span className="badge">{String(detail.profile.sector ?? "?")}</span>
           </h2>
+          {onTray && <CompareToggle symbol={symbol} tray={tray} onTray={onTray} />}
           <LiveQuote symbol={symbol} asof={priceAsof(detail)} />
           {detail.periods.length === 0 ? (
             <div className="teach">

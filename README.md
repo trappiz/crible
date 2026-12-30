@@ -214,7 +214,8 @@ straight onto a Synology NAS, Unraid, or any Docker host:
 - **HTTP API** — FastAPI; the SPA is served from the same origin in production.
 - **SPA** — React/Vite dense grid, a query builder over every snapshot column (typed
   operators, AND/OR groups) that composes the same DSL, company drawer with score
-  breakdowns + provenance, theme toggle.
+  breakdowns + provenance, up to four companies side by side (`#/compare/VOLV-B.ST,SAP.DE`),
+  theme toggle.
 
 ## Data & scores (all keyless)
 

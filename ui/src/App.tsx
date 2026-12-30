@@ -1,5 +1,5 @@
 // FR-007 / T-016 — the one-window shell: wordmark · view pills · status
-// pill · theme toggle, over the active view (screener / status).
+// pill · theme toggle, over the active view (screener / compare / status).
 // The company drawer is deep-linked at #/company/:symbol over the screener,
 // and the screen itself is a permalink (#/?q=…&sort=…&listings=main): refresh, bookmark
 // and share restore the exact query and engine sort. Sorting and paging run
@@ -25,6 +25,7 @@ import {
 } from "./data";
 import { ColumnPicker } from "./components/ColumnPicker";
 import { CompanyDrawer } from "./components/CompanyDrawer";
+import { CompareView } from "./components/CompareView";
 import { CoverageBanner } from "./components/CoverageBanner";
 import { FailurePanel, LoadingPanel } from "./components/LoadState";
 import { PresetsMenu } from "./components/PresetsMenu";
@@ -35,10 +36,11 @@ import { SearchBox } from "./components/SearchBox";
 import { StatusView } from "./components/StatusView";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { Wordmark } from "./components/Wordmark";
+import { COMPARE_KEY, loadTray, saveTray } from "./compare-store";
 import { isHiddenField } from "./data/field-catalog";
 import { fieldsInQuery, namesListings } from "./dsl/fields";
 import { pushQueryHistory } from "./query-history";
-import { hashFor, parseHash, useHashRoute } from "./router";
+import { compareHash, hashFor, parseHash, useHashRoute } from "./router";
 import {
   applyTheme,
   effectiveTheme,
@@ -128,6 +130,13 @@ export default function App() {
   // a truncated export says so next to the button (never a silent partial file)
   const [exportNote, setExportNote] = useState<string | null>(null);
   const queryInputRef = useRef<HTMLInputElement>(null);
+  // the companies picked for the comparison. A link has its own: opening one
+  // leaves the tray alone, changing what it compares makes it the tray
+  const [tray, setTray] = useState(() => loadTray());
+  const changeTray = useCallback((symbols: string[]) => {
+    setTray(symbols);
+    saveTray(symbols);
+  }, []);
   // the screen asked for last — what the retry button runs again
   const lastScreen = useRef<[string, string | null, number, string[], boolean]>(
     [query, sort, 1, [], route.mainOnly],
@@ -146,6 +155,15 @@ export default function App() {
   visibleRef.current = visibleColumns;
 
   useEffect(() => watchSystemTheme(() => setSystemLight(prefersLight())), []);
+
+  // two tabs share one tray
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === COMPARE_KEY) setTray(loadTray());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   useEffect(() => {
     applyTheme(theme);
@@ -388,6 +406,9 @@ export default function App() {
               {v.label}
             </a>
           ))}
+          <a href={compareHash(tray)} aria-current={route.view === "compare" ? "page" : undefined}>
+            Compare{tray.length > 0 && ` (${tray.length})`}
+          </a>
         </nav>
         <SearchBox
           onPick={(symbol) =>
@@ -562,10 +583,23 @@ export default function App() {
 
       {route.view === "status" && <StatusView pref={themePref} onPref={setThemePref} />}
 
+      {route.view === "compare" && (
+        <CompareView
+          symbols={route.compare ?? []}
+          onChange={(symbols) => {
+            changeTray(symbols);
+            navigate({ ...route, compare: symbols });
+          }}
+          hrefFor={companyHref}
+        />
+      )}
+
       {route.company && (
         <CompanyDrawer
           symbol={route.company}
           onClose={() => navigate({ ...route, company: null })}
+          tray={tray}
+          onTray={changeTray}
         />
       )}
     </div>
