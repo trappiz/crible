@@ -103,8 +103,11 @@ describe("readInputs", () => {
     [{ market_cap: 90 }, {}, /under one year/],
     [{ reporting_currency: null }, {}, /currency/],
     [{ currency: null }, { currency: null }, /currency/],
+    // the engine did not know it when it priced this row, whatever the universe says since
+    [{ currency: null }, { currency: "EUR" }, /currency/],
     [{ price_asof: null }, {}, /date of the price/],
     [{ price_asof: "garbage" }, {}, /date of the price/],
+    [{ price_asof: "2062-03-09" }, {}, /2062-03-09, in the future/],
     [{ price_asof: "2026-02-07" }, {}, /2026-02-07, more than 30 days/],
     [{}, { sector: "Financials" }, /Financials/],
     [{}, { sector: "Real Estate" }, /Real Estate/],
@@ -112,6 +115,10 @@ describe("readInputs", () => {
     [{}, { sector: null }, /sector is unknown/],
   ])("refuses %o %o", (latest, profile, reason) => {
     expect(read(latest, profile)).toEqual({ refusal: expect.stringMatching(reason) });
+  });
+
+  it("accepts a price of tomorrow, for a clock that is behind", () => {
+    expect(read({ price_asof: "2026-03-11" })).toHaveProperty("cashFlow", 100);
   });
 
   it("accepts a price of 30 days", () => {
@@ -164,9 +171,9 @@ describe("ImpliedGrowth", () => {
   it("shows the implied growth next to the past one, the missing as missing", () => {
     show();
     expect(implied()).toBe("+10.0%");
-    expect(rtl.getByRole("row", { name: "Revenue, past 3 years +5.0%" })).toBeInTheDocument();
-    expect(rtl.getByRole("row", { name: "Net income, past 3 years —" })).toBeInTheDocument();
-    expect(rtl.getByRole("row", { name: "Free cash flow, past year -12.0%" })).toBeInTheDocument();
+    expect(rtl.getByRole("row", { name: "Revenue, last 3 fiscal years +5.0%" })).toBeInTheDocument();
+    expect(rtl.getByRole("row", { name: "Net income, last 3 fiscal years —" })).toBeInTheDocument();
+    expect(rtl.getByRole("row", { name: "Free cash flow, last fiscal year -12.0%" })).toBeInTheDocument();
   });
 
   it("names the cash flow it used, the currency and the simplification", () => {
@@ -174,6 +181,19 @@ describe("ImpliedGrowth", () => {
     expect(container).toHaveTextContent("Free cash flow 100 USD, last twelve months (ttm_free_cash_flow)");
     expect(container).toHaveTextContent("Market value 2275 USD, price of 2026-03-09");
     expect(container).toHaveTextContent("not the enterprise value");
+  });
+
+  it("dates the past growth, which is not that of the last twelve months", () => {
+    const { container } = show();
+    expect(container).toHaveTextContent("Past growth: fiscal years up to 2025-12-31.");
+  });
+
+  it("repeats the terminal growth as typed, not rounded", () => {
+    const { container } = show();
+    type(/Terminal growth/, "2.25");
+    expect(container).toHaveTextContent("then by +2.25% a year");
+    type(/Terminal growth/, "-0.04");
+    expect(container).toHaveTextContent("then by -0.04% a year");
   });
 
   it("names the year when there are no last twelve months", () => {
@@ -202,6 +222,15 @@ describe("ImpliedGrowth", () => {
     }
     // none of those is what comes back
     expect(loadAssumptions().discount).toBe(2);
+  });
+
+  it("does not keep the first digit of a number that is out of its limits", () => {
+    saveAssumptions({ discount: 9, terminal: 2 });
+    show();
+    fireEvent.focus(rtl.getByRole("spinbutton", { name: /Discount rate/ }));
+    type(/Discount rate/, "3");
+    type(/Discount rate/, "31");
+    expect(loadAssumptions().discount).toBe(9);
   });
 
   it("says so when no growth in the range gives the market value", () => {

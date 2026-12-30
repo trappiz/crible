@@ -2,7 +2,7 @@
 // (implied-growth.ts), next to the growth the company had. A calculation on
 // the reader's own assumptions: no verdict colour, no threshold.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { formatNumber, formatPercent } from "../format";
 import {
   DEFAULT_ASSUMPTIONS,
@@ -25,9 +25,9 @@ const FIELDS: [keyof Assumptions, string][] = [
 ];
 
 const PAST: [string, string][] = [
-  ["Revenue, past 3 years", "revenue_cagr_3y"],
-  ["Net income, past 3 years", "net_income_cagr_3y"],
-  ["Free cash flow, past year", "free_cash_flow_growth"],
+  ["Revenue, last 3 fiscal years", "revenue_cagr_3y"],
+  ["Net income, last 3 fiscal years", "net_income_cagr_3y"],
+  ["Free cash flow, last fiscal year", "free_cash_flow_growth"],
 ];
 
 function signed(value: unknown): string {
@@ -85,10 +85,15 @@ function Calculation({ inputs, latest }: { inputs: Inputs; latest: Record<string
   const assumptions = { discount: typed(texts.discount), terminal: typed(texts.terminal) };
   const result = solve(inputs, assumptions);
 
+  // what was kept when the field was entered: « 31 » is refused, and the « 3 » on
+  // the way to it is not what the reader chose
+  const kept = useRef<Assumptions | null>(null);
+
   const change = (key: keyof Assumptions, text: string) => {
     setTexts({ ...texts, [key]: text });
     const value = typed(text);
     if (isWithinLimits(key, value)) saveAssumptions({ ...loadAssumptions(), [key]: value });
+    else if (kept.current) saveAssumptions(kept.current);
   };
 
   return (
@@ -104,6 +109,9 @@ function Calculation({ inputs, latest }: { inputs: Inputs; latest: Record<string
               step="any"
               value={texts[key]}
               aria-invalid={!isWithinLimits(key, assumptions[key])}
+              onFocus={() => {
+                kept.current = loadAssumptions();
+              }}
               onChange={(event) => change(key, event.target.value)}
             />
           </label>
@@ -116,7 +124,8 @@ function Calculation({ inputs, latest }: { inputs: Inputs; latest: Record<string
           <>
             At these rates, the discounted free cash flow equals the market value if it changes by{" "}
             <strong>{signed(result)}</strong> a year for {GROWTH_YEARS} years, then by{" "}
-            {signed(assumptions.terminal / 100)} a year.
+            {assumptions.terminal > 0 ? "+" : ""}
+            {assumptions.terminal}% a year.
           </>
         )}
       </p>
@@ -146,7 +155,7 @@ function Calculation({ inputs, latest }: { inputs: Inputs; latest: Record<string
         {inputs.field === "ttm_free_cash_flow"
           ? "last twelve months (ttm_free_cash_flow)"
           : `period ${String(latest.period)} (free_cash_flow)`}
-        .
+        . Past growth: fiscal years up to {String(latest.period)}.
       </p>
       <p className="meta">
         Simplification: free cash flow is taken as what is left to shareholders after interest, so

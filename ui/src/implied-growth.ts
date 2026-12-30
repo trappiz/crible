@@ -104,9 +104,10 @@ export function readInputs(
   const marketCap = latest.market_cap;
   if (!finite(marketCap) || marketCap <= 0) return { refusal: "Not calculated: no market value." };
   // the engine converts the price into the statements' currency, but takes it as
-  // it is when it does not know one of the two (price_factor, providers/fx.py)
+  // it is when it does not know one of the two (price_factor, providers/fx.py).
+  // The row says what it knew: the profile can be more recent
   const currency = text(latest.reporting_currency);
-  if (!currency || !(text(profile.currency) || text(latest.currency))) {
+  if (!currency || !text(latest.currency)) {
     return {
       refusal:
         "Not calculated: the currency of the statements or of the price is unknown, so the two may not be comparable.",
@@ -115,6 +116,8 @@ export function readInputs(
   const priceAsof = text(latest.price_asof).slice(0, 10);
   const age = ageInDays(priceAsof, today);
   if (Number.isNaN(age)) return { refusal: "Not calculated: the date of the price is unknown." };
+  // a day of margin: the clock of the reader can be behind
+  if (age < -1) return { refusal: `Not calculated: the price is dated ${priceAsof}, in the future.` };
   if (age > MAX_PRICE_AGE_DAYS) {
     return {
       refusal: `Not calculated: the price is from ${priceAsof}, more than ${MAX_PRICE_AGE_DAYS} days ago.`,
