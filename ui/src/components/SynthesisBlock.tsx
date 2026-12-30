@@ -124,7 +124,8 @@ function kindGlyph(kind: VerdictKind): string {
 
 // ---------------------------------------------------------------- invest signal
 // One deterministic tier from the SAME verdict table the counters use — no
-// second rule set. Display-only synthesis: mechanical thresholds, never advice.
+// second rule set. Mechanical thresholds, never advice. The API has the same rules
+// as the field invest_signal (src/crible/signal.py): signal-golden.json compares the two.
 
 export type InvestSignal = "favorable" | "mixed" | "unfavorable" | "not_rated";
 

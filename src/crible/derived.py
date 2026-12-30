@@ -4,9 +4,10 @@ A self-hosted instance often runs on the published dataset, which another
 machine computed: a column added to the compute would not be in it. These are
 joined to the latest row of a listing, for the API, the CLI and the MCP server.
 ``price_age_days`` needs the snapshot alone. ``avg_turnover_eur`` needs the cap
-census too, which the light dataset does not have. The hosted site reads the
-parquet files in the browser and has neither. A snapshot that has a column of
-the same name keeps its own.
+census too, which the light dataset does not have. ``invest_signal`` needs the
+score columns (``crible.signal``). The hosted site reads the parquet files in the
+browser and has none of them. A snapshot that has a column of the same name keeps
+its own.
 
 To add one: name it in DERIVED_FIELDS, the snapshot columns it reads in INPUTS,
 the files in FILES, and fill it in ``derive``.
@@ -19,8 +20,10 @@ from pathlib import Path
 
 import pandas as pd
 
-DERIVED_FIELDS = ("price_age_days", "avg_turnover_eur")
-INPUTS = ("symbol", "price_asof")
+from crible.signal import CHECKED, MIN_CHECKS, SIGNAL_INPUTS, invest_signal
+
+DERIVED_FIELDS = ("price_age_days", "avg_turnover_eur", "invest_signal")
+INPUTS = ("symbol", "price_asof", *SIGNAL_INPUTS)
 FILES = ("caps/tradingview.parquet", "mirror/fx/rates.json")
 
 
@@ -51,6 +54,9 @@ def derive(rows: pd.DataFrame, data_dir: Path | str, today: date | None = None) 
     traded = turnover(data_dir)
     if traded.notna().any():
         out["avg_turnover_eur"] = rows["symbol"].map(traded).astype(float)
+    # with fewer of these columns no company could be rated
+    if len(rows.columns.intersection(CHECKED)) >= MIN_CHECKS:
+        out["invest_signal"] = invest_signal(rows)
     return out
 
 

@@ -1,4 +1,4 @@
-"""Fields added when the snapshot is read: age of the price and turnover."""
+"""Fields added when the snapshot is read: age of the price, turnover and invest signal."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from crible import runtime as runtime_module
 from crible.compute.snapshot import publish_snapshot
 from crible.dsl.parser import DslError
 from crible.runtime import Runtime
+from crible.signal import CHECKED, MIN_CHECKS
 
 
 @pytest.fixture()
@@ -27,7 +28,12 @@ def runtime(tmp_path):
                 "isin": ["SE1", "SE1", "SE2", "DE1"],
                 "company_group": ["v", "v", "v", "s"],
                 "price_asof": [None, date.today().isoformat(), old, None],
+                "sector": ["Industrials", "Industrials", "Industrials", "Financials"],
                 "piotroski_f": [8, 8, 8, 8],
+                "zmijewski_score": [-1.0, 1.0, -1.0, -1.0],
+                "ohlson_o": [-1.0] * 4,
+                "montier_c": [1] * 4,
+                "dechow_f": [0.5] * 4,
             }
         ),
         tmp_path,
@@ -47,6 +53,9 @@ def test_they_are_screened_like_any_field(runtime) -> None:
     assert _symbols(runtime, "price_age_days <= 7") == ["VOLV-B.ST"]
     assert _symbols(runtime, "price_age_days > 7") == ["VOLV-A.ST"]  # no price date: neither
     assert _symbols(runtime, "avg_turnover_eur >= 22000") == ["VOLV-B.ST"]
+    assert _symbols(runtime, "invest_signal = 'unfavorable'") == ["VOLV-B.ST"]
+    assert _symbols(runtime, "invest_signal IN ('mixed', 'favorable')") == ["VOLV-A.ST"]
+    assert _symbols(runtime, "invest_signal = 'not_rated'") == ["SAP.DE"]
     assert set(derived.DERIVED_FIELDS) <= {f["name"] for f in runtime.fields()}
 
 
@@ -66,6 +75,20 @@ def test_a_company_has_them_on_its_latest_period_only(runtime) -> None:
     asked = runtime.company("VOLV-B.ST", ["avg_turnover_eur", "piotroski_f"])["periods"]
     assert [p["avg_turnover_eur"] for p in asked] == [22000, None]
     json.dumps(asked)
+
+
+def test_a_company_has_its_signal(runtime) -> None:
+    assert [p.get("invest_signal") for p in runtime.company("VOLV-B.ST")["periods"]] == ["unfavorable", None]
+    # the columns it is made of are read, not returned
+    asked = runtime.company("SAP.DE", ["invest_signal"])["periods"]
+    assert asked == [{"symbol": "SAP.DE", "period": "2025", "invest_signal": "not_rated"}]
+
+
+def test_too_few_checks_to_rate_anybody_is_no_source(tmp_path) -> None:
+    checks = {column: [1.0] for column in CHECKED[: MIN_CHECKS - 1]}
+    publish_snapshot(pd.DataFrame({"symbol": ["A"], "period": ["2025"], **checks}), tmp_path)
+    with pytest.raises(DslError, match="unknown field"):
+        Runtime(data_dir=tmp_path).screen("invest_signal = 'not_rated'")
 
 
 def test_an_unavailable_field_of_a_company_is_refused_like_an_unknown_one(runtime, tmp_path) -> None:

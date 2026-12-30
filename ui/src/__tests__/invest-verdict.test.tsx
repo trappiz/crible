@@ -7,6 +7,8 @@
 import { render, screen as rtl } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { investVerdict, SynthesisBlock } from "../components/SynthesisBlock";
+import { ENUM_VALUES } from "../data/field-catalog";
+import golden from "../signal-golden.json";
 
 // clean sheet: 11 goods, 1 mid-band (fcf_conversion), 1 missing (ncav)
 const STRONG = {
@@ -78,6 +80,29 @@ describe("what favorable asks for", () => {
     const verdict = investVerdict({ ...STRONG, ...change });
     expect(verdict.signal).toBe(signal);
     expect(verdict.reason).toContain(says);
+  });
+});
+
+// the same cases run against src/crible/signal.py (tests/test_signal.py)
+describe("signal-golden.json", () => {
+  it.each(golden.cases)("$name → $signal", ({ change, signal }) => {
+    expect(investVerdict({ ...golden.base, ...change }).signal).toBe(signal);
+  });
+
+  it("has every value the query builder offers, and no other", () => {
+    expect([...new Set(golden.cases.map((c) => c.signal))].sort()).toEqual([...ENUM_VALUES.invest_signal].sort());
+  });
+
+  it.each([Infinity, -Infinity])("%s is a missing value", (altman_z) => {
+    expect(investVerdict({ ...golden.base, altman_z }).signal).toBe("mixed");
+  });
+
+  it.each([
+    { change: { composite_rank: null }, reason: "8/13 checks pass, no red flag" },
+    { change: { dividend_coverage: 0.5 }, reason: "7 pass · 1 fail · 0 warn of 13 checks" },
+    { change: { ...EIGHT_CHECKS, ncav_to_market_cap: null, dividend_coverage: 0.5 }, reason: "5 pass · 1 fail · 0 warn of 8 checks" },
+  ])("says no more than it knows: $reason", ({ change, reason }) => {
+    expect(investVerdict({ ...golden.base, ...change }).reason).toBe(reason);
   });
 });
 

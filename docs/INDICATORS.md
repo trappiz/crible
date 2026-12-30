@@ -63,6 +63,7 @@ secteur…) sont les mêmes sur chaque exercice ; les ratios de cours ne sont qu
 | `ev_to_fcf` | enterprise value / free cash flow | > 1 | lower · plus bas | — (`<= 12` in Net cash value) |
 | `avg_turnover_eur` | average daily turnover, in euros | ≥ 0 | higher · plus haut | — |
 | `price_age_days` | days since the date of the price | ≥ 0 | lower · plus bas | — |
+| `invest_signal` | tier from 13 of the checks above | 4 values | context | — |
 
 Direction reminder: distress and manipulation scores are **risk** measures (lower is
 safer); value and quality metrics are **opportunity** measures (higher is better).
@@ -1207,6 +1208,53 @@ dernier exercice uniquement. Un champ dont la source manque est refusé comme un
   moins les pesos chilien et argentin. Un filtre sur ce champ écarte ces marchés.
 - Quand le recensement a deux lignes pour un symbole, le plus grand volume d'échanges compte.
 - Le site hébergé n'a aucun des deux champs : il lit les fichiers publiés dans le navigateur.
+
+---
+
+## 35. Invest signal — `invest_signal`
+
+**Formula** — one of four values, the first that applies:
+
+1. `not_rated`: the sector is `Financials` or `Real Estate`, or fewer than 5 of the 13 checks have a value;
+2. `unfavorable`: one of `piotroski_f`, `altman_z`, `zmijewski_score`, `ohlson_o` fails, or two checks fail;
+3. `favorable`: no fail, at most one warning, at least 8 checks with a value of which 60 % pass, no
+   loss (`net_income` or `ttm_net_income` below 0), and `composite_rank >= 55`;
+4. `mixed`: everything else.
+
+| Check | Pass | Fail | Warning |
+|---|---|---|---|
+| `piotroski_f` | `>= 7` | `<= 3` | — |
+| `altman_z` | `> 2.99` | `< 1.81` | — |
+| `zmijewski_score`, `ohlson_o` | `< 0` | `> 0` | — |
+| `beneish_m` | `<= -1.78` | — | `> -1.78` |
+| `montier_c` | `<= 1` | — | `>= 5` |
+| `dechow_f` | `< 1` | — | `> 1.85` |
+| `graham_margin_of_safety` | `> 0` | `< 0` | — |
+| `ncav_to_market_cap` | `>= 1.5` | — | — |
+| `peg_ratio` | `> 0` and `<= 1` | — | — |
+| `fcf_conversion` | — | — | `< 1` |
+| `dividend_coverage` | `>= 2` | `< 1` | — |
+| `rule_of_40` | `>= 0.4` | — | — |
+
+**EN** — The tier at the top of the company drawer, as a field: `invest_signal = 'favorable'`.
+Mechanical thresholds, not investment advice. An unknown income or composite rank does not block
+`favorable`, and a company of unknown sector is rated like any other. Financials and Real Estate
+are not rated because the distress models are not made for them. Like the two fields of section 34
+it is not in the snapshot: the API, the CLI and the MCP server work it out when they read it, for
+the latest fiscal period only. A snapshot with fewer than 5 of the 13 columns has no such field,
+and neither has the hosted site, whose drawer does show the tier.
+
+**FR** — Le verdict affiché en haut du tiroir société, comme champ : `invest_signal = 'favorable'`.
+Des seuils mécaniques, pas un conseil en investissement. La première valeur qui s'applique :
+`not_rated` (secteur `Financials` ou `Real Estate`, ou moins de 5 des 13 contrôles renseignés),
+`unfavorable` (un échec de `piotroski_f`, `altman_z`, `zmijewski_score` ou `ohlson_o`, ou deux
+échecs), `favorable` (aucun échec, une alerte au plus, au moins 8 contrôles renseignés dont 60 %
+réussis, pas de perte, `composite_rank >= 55`), sinon `mixed`. Un résultat net ou un rang composite
+inconnu n'empêche pas `favorable`, et une société de secteur inconnu est notée comme les autres. Les
+financières et l'immobilier ne sont pas notés : les modèles de détresse ne sont pas faits pour eux.
+Comme les deux champs de la section 34, il n'est pas dans le snapshot : l'API, la CLI et le serveur
+MCP le calculent à la lecture, pour le dernier exercice uniquement. Un snapshot qui a moins de 5 des
+13 colonnes n'a pas ce champ, le site hébergé non plus, mais son tiroir affiche le verdict.
 
 ---
 
