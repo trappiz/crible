@@ -131,6 +131,7 @@ describe("the comparison view", () => {
     expect(row("P/E")).toEqual(["14.500", "—"]);
     expect(row("Revenue growth (YoY)")).toEqual(["-0.080", "—"]);
     expect(row("Rank peer group")).toEqual(["europe×Industrials", "global"]);
+    expect(rtl.getByText(/across two groups they do not compare/)).toBeInTheDocument();
   });
 
   it("keeps the other columns when one request fails, and tries that one again", async () => {
@@ -185,6 +186,48 @@ describe("the comparison view", () => {
     await waitFor(() => expect(within(table()).getAllByRole("columnheader")).toHaveLength(2));
   });
 
+  it("marks euro amounts converted from an assumed currency", async () => {
+    companies["SAP.DE"] = {
+      profile: { symbol: "SAP.DE", currency: "USD", cap_eur: 3e9 },
+      periods: [{ period: "2025-12-31", revenue: 1e9, revenue_eur: 0.9e9, net_income_eur: null, reporting_currency: null }],
+    };
+    await open("#/compare/VOLV-B.ST,SAP.DE");
+    await waitFor(() => expect(table()).toBeInTheDocument());
+    expect(row("Revenue (EUR)")).toEqual(["43.00B", "900.0M (from USD, assumed)"]);
+    expect(row("Net income (EUR)")).toEqual(["—", "—"]);
+    // the census converts the market cap from a currency of its own
+    expect(row("Market cap (EUR)")).toEqual(["50.00B", "3.00B"]);
+  });
+
+  it("a figure that is not a number has no currency either", async () => {
+    companies["SAP.DE"] = { ...SAP, periods: [{ ...SAP.periods[0], revenue: NaN }] };
+    await open("#/compare/SAP.DE");
+    await waitFor(() => expect(table()).toBeInTheDocument());
+    expect(row("Revenue")).toEqual(["—"]);
+  });
+
+  it("removing one of a longer link brings the next one in", async () => {
+    await open("#/compare/A,B,C,D,E,F");
+    await waitFor(() => expect(asked).toHaveLength(4));
+    fireEvent.click(rtl.getByRole("button", { name: "Remove A" }));
+    await waitFor(() => expect(window.location.hash).toBe("#/compare/B,C,D,E,F"));
+    await waitFor(() => expect(asked).toEqual(["A", "B", "C", "D", "E"]));
+    // the tray never holds more than it can show
+    expect(JSON.parse(window.localStorage.getItem(COMPARE_KEY)!)).toEqual(["B", "C", "D", "E"]);
+    expect(rtl.getByRole("link", { name: "Compare (4)" })).toBeInTheDocument();
+  });
+
+  it("keeps the focus in the view when Retry goes away", async () => {
+    companies["SAP.DE"] = 500;
+    await open("#/compare/SAP.DE");
+    const retry = await rtl.findByRole("button", { name: "Retry SAP.DE" });
+    retry.focus();
+    companies["SAP.DE"] = SAP;
+    fireEvent.click(retry);
+    await waitFor(() => expect(row("Piotroski F")).toEqual(["3 ✗"]));
+    expect(rtl.getByRole("heading", { name: "Compare" })).toHaveFocus();
+  });
+
   it("explains itself when there is nothing to compare", async () => {
     await open("#/compare");
     expect(rtl.getByText(/nothing to compare yet/i)).toBeInTheDocument();
@@ -212,6 +255,21 @@ describe("Compare in the drawer", () => {
     fireEvent.click(drawer.getByRole("button", { name: "Remove from comparison" }));
     expect(JSON.parse(window.localStorage.getItem(COMPARE_KEY)!)).toEqual([]);
     expect(drawer.queryByRole("link", { name: /open the comparison/i })).not.toBeInTheDocument();
+  });
+
+  it("moves the focus into the comparison it leads to", async () => {
+    window.localStorage.setItem(COMPARE_KEY, '["SAP.DE"]');
+    await open("#/company/SAP.DE");
+    const link = await rtl.findByRole("link", { name: "Open the comparison (1)" });
+    link.focus();
+    await go("#/compare/SAP.DE");
+    expect(rtl.getByRole("heading", { name: "Compare" })).toHaveFocus();
+  });
+
+  it("a first load on the comparison leaves the focus alone", async () => {
+    await open("#/compare/SAP.DE");
+    await waitFor(() => expect(table()).toBeInTheDocument());
+    expect(document.body).toHaveFocus();
   });
 
   it("does not take a fifth, and says why", async () => {

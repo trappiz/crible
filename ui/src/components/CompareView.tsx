@@ -14,6 +14,8 @@ interface Props {
   /** every symbol of the link, once each: only the first four are shown */
   symbols: string[];
   onChange: (symbols: string[]) => void;
+  /** opened from within the app: the link that led here can be gone */
+  takeFocus?: boolean;
   hrefFor: (symbol: string) => string;
 }
 
@@ -46,8 +48,21 @@ function Amount({ field, detail }: { field: string; detail: CompanyDetail }) {
   return (
     <>
       <Val column={field} value={value} />
-      {typeof value === "number" && (
+      {Number.isFinite(value) && (
         <span className="meta">{` ${currency}${isAssumed(detail) && figuresCurrency(detail) ? " (assumed)" : ""}`}</span>
+      )}
+    </>
+  );
+}
+
+// the dataset converts from the listing's currency when it knows no other
+function EuroAmount({ field, detail }: { field: string; detail: CompanyDetail }) {
+  const value = latestOf(detail)[field];
+  return (
+    <>
+      <Val column={field} value={value} />
+      {Number.isFinite(value) && isAssumed(detail) && (
+        <span className="meta">{` (from ${figuresCurrency(detail) ?? "currency unknown"}, assumed)`}</span>
       )}
     </>
   );
@@ -69,7 +84,10 @@ const GROUPS: [string, Row[]][] = [
   ]],
   ["Size (EUR)", [
     [fieldLabel("cap_eur"), (d) => <Val column="cap_eur" value={(cap(d) ?? latestOf(d)).cap_eur} />],
-    ...["revenue_eur", "net_income_eur", "total_assets_eur", "total_equity_eur"].map(figure),
+    ...["revenue_eur", "net_income_eur", "total_assets_eur", "total_equity_eur"].map((field): Row => [
+      fieldLabel(field),
+      (d) => <EuroAmount field={field} detail={d} />,
+    ]),
   ]],
   ["Statements, each in its reporting currency", STATEMENT_FIELDS.map((field): Row => [
     fieldLabel(field),
@@ -95,13 +113,13 @@ function columnNote(answer: Answer): string {
   return answer.detail.periods.length ? name : `${name} · no figures in the dataset`;
 }
 
-export function CompareView({ symbols, onChange, hrefFor }: Props) {
+export function CompareView({ symbols, onChange, hrefFor, takeFocus = false }: Props) {
   const shown = symbols.slice(0, MAX_COMPARED);
   // a Map: a symbol comes from the link and can be "constructor"
   const [answers, setAnswers] = useState<ReadonlyMap<string, Answer>>(new Map());
   const asked = useRef(new Set<string>());
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const edited = useRef(false);
+  const edited = useRef(takeFocus);
 
   const load = useCallback((symbol: string) => {
     const set = (answer: Answer) => setAnswers((prev) => new Map(prev).set(symbol, answer));
@@ -117,7 +135,8 @@ export function CompareView({ symbols, onChange, hrefFor }: Props) {
   const key = shown.map(encodeURIComponent).join(",");
   useEffect(() => {
     for (const symbol of shown) if (!asked.current.has(symbol)) load(symbol);
-    // the control that was used can be gone (its company removed, the fourth added)
+    // the control that was used can be gone (its company removed, the fourth
+    // added, the drawer closed)
     if (edited.current && (!document.activeElement || document.activeElement === document.body)) {
       headingRef.current?.focus();
     }
@@ -150,14 +169,20 @@ export function CompareView({ symbols, onChange, hrefFor }: Props) {
                   <span role="alert">
                     Could not load {symbol}: {answer.error}
                   </span>
-                  <button aria-label={`Retry ${symbol}`} onClick={() => load(symbol)}>
+                  <button
+                    aria-label={`Retry ${symbol}`}
+                    onClick={() => {
+                      headingRef.current?.focus(); // this button goes away
+                      load(symbol);
+                    }}
+                  >
                     Retry
                   </button>
                 </>
               )}
               <button
                 aria-label={`Remove ${symbol}`}
-                onClick={() => change(shown.filter((other) => other !== symbol))}
+                onClick={() => change(symbols.filter((other) => other !== symbol))}
               >
                 Remove
               </button>
@@ -220,9 +245,9 @@ export function CompareView({ symbols, onChange, hrefFor }: Props) {
           </div>
           <p className="meta compare-notes">
             — is a missing figure. Statements in EUR are converted at the latest ECB rate, not at that of their
-            fiscal period. Fiscal periods and price dates can differ between columns. A rank is a percentile
-            within the company's own peer group. ✓ ✗ ! are published thresholds, as in the company panel: not
-            investment advice.
+            fiscal period. Fiscal periods and price dates can differ between columns. Ranks go from 0 to
+            100 and average percentiles within the company's own peer group: across two groups they do not
+            compare. ✓ ✗ ! are published thresholds, as in the company panel: not investment advice.
           </p>
         </>
       )}

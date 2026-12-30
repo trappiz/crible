@@ -36,7 +36,7 @@ import { SearchBox } from "./components/SearchBox";
 import { StatusView } from "./components/StatusView";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { Wordmark } from "./components/Wordmark";
-import { COMPARE_KEY, loadTray, saveTray } from "./compare-store";
+import { COMPARE_KEY, loadTray, MAX_COMPARED, saveTray } from "./compare-store";
 import { isHiddenField } from "./data/field-catalog";
 import { fieldsInQuery, namesListings } from "./dsl/fields";
 import { pushQueryHistory } from "./query-history";
@@ -100,6 +100,7 @@ function FirstRun({ statusData }: { statusData: StatusResponse }) {
 
 export default function App() {
   const [route, navigate] = useHashRoute();
+  const firstRoute = useRef(route); // the page load: nothing had the focus yet
   const [themePref, setThemePref] = useState(() => loadThemePref());
   const [systemLight, setSystemLight] = useState(() => prefersLight());
   const theme = effectiveTheme(themePref, systemLight);
@@ -133,7 +134,8 @@ export default function App() {
   // the companies picked for the comparison. A link has its own: opening one
   // leaves the tray alone, changing what it compares makes it the tray
   const [tray, setTray] = useState(() => loadTray());
-  const changeTray = useCallback((symbols: string[]) => {
+  const changeTray = useCallback((next: string[]) => {
+    const symbols = next.slice(0, MAX_COMPARED); // a link can hold more
     setTray(symbols);
     saveTray(symbols);
   }, []);
@@ -591,6 +593,7 @@ export default function App() {
             navigate({ ...route, compare: symbols });
           }}
           hrefFor={companyHref}
+          takeFocus={route !== firstRoute.current}
         />
       )}
 

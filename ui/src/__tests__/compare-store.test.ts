@@ -27,6 +27,12 @@ describe("the comparison tray", () => {
     expect(MAX_COMPARED).toBe(4);
   });
 
+  it("drops half a surrogate pair, which no link can hold", () => {
+    window.localStorage.setItem(COMPARE_KEY, '["\\ud800", "SAP.DE", "\\ud83d\\ude00"]');
+    expect(loadTray()).toEqual(["SAP.DE", "\u{1F600}"]);
+    expect(() => compareHash(loadTray())).not.toThrow();
+  });
+
   it("does without storage", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new Error("SecurityError");
