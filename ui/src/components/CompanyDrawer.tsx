@@ -20,6 +20,7 @@ import { PeriodRow, PeriodTable, sparsePeriodFlags, STATEMENT_FIELDS } from "./P
 import { PriceChart } from "./PriceChart";
 import { distressModelsApply, SynthesisBlock } from "./SynthesisBlock";
 import { TrendCharts } from "./TrendCharts";
+import { WatchNote } from "./WatchStar";
 
 interface Props {
   symbol: string;
@@ -450,6 +451,7 @@ export function CompanyDrawer({ symbol, onClose }: Props) {
       {detail === null && loadError === null && (
         <p className="meta">{symbol}: not in the universe.</p>
       )}
+      {detail === null && <WatchNote key={symbol} symbol={symbol} known={false} />}
       {detail && detail !== "loading" && (
         <>
           <h2>
@@ -457,6 +459,7 @@ export function CompanyDrawer({ symbol, onClose }: Props) {
             <span className="badge">{String(detail.profile.country ?? "?")}</span>
             <span className="badge">{String(detail.profile.sector ?? "?")}</span>
           </h2>
+          <WatchNote key={symbol} symbol={symbol} known />
           <LiveQuote symbol={symbol} asof={priceAsof(detail)} />
           {detail.periods.length === 0 ? (
             <div className="teach">

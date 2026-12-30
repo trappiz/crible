@@ -1485,6 +1485,81 @@ table.results .symlink:hover {
   font-size: var(--scale-small);
 }
 
+/* ------------------------------------------------- watchlist */
+
+table.results .watch-star {
+  width: 24px;
+  height: 24px;
+  /* the row keeps its height */
+  margin: -4px var(--space-1) -4px 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  line-height: 1;
+  color: var(--color-muted);
+}
+
+table.results .watch-star[aria-pressed="true"],
+table.results .watch-star:hover {
+  color: var(--color-primary);
+}
+
+.watch-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.watch-note label {
+  flex-basis: 100%;
+  font-size: var(--scale-small);
+  color: var(--color-muted);
+}
+
+.watch-note textarea {
+  flex: 1 1 100%;
+  min-width: 0;
+  resize: vertical;
+  padding: var(--space-1) var(--space-2);
+  font: inherit;
+  color: var(--color-fg);
+  background: var(--color-bg);
+  border: 1px solid color-mix(in srgb, var(--color-muted) 40%, transparent);
+  border-radius: var(--radius-sm);
+}
+
+.watch-note textarea:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.watchlist {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.watchlist-menu {
+  width: min(320px, calc(100vw - 2 * var(--space-3)));
+}
+
+.watchlist-menu p {
+  margin: 0 0 var(--space-2);
+}
+
+.watchlist-menu [role="group"],
+.watchlist-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+.watchlist-absent a {
+  color: var(--color-primary);
+}
+
 /* ------------------------------------------------- phone width */
 
 /* the page is as wide as the screen: rows of controls wrap, only the grid

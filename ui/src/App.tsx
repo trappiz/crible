@@ -35,6 +35,7 @@ import { ResultsGrid } from "./components/ResultsGrid";
 import { SearchBox } from "./components/SearchBox";
 import { StatusView } from "./components/StatusView";
 import { ThemeToggle } from "./components/ThemeToggle";
+import { WatchlistControl } from "./components/WatchlistControl";
 import { Wordmark } from "./components/Wordmark";
 import { isHiddenField } from "./data/field-catalog";
 import { fieldsInQuery, namesListings } from "./dsl/fields";
@@ -444,6 +445,16 @@ export default function App() {
                 const saved = preset.id.startsWith("custom-") ? preset.listings === "main" : undefined;
                 run(preset.dsl, curated, saved);
               }}
+            />
+            <WatchlistControl
+              // a query on symbols is run over all listings, whatever the switch
+              onOpen={(dsl) => {
+                setQuery(dsl);
+                run(dsl);
+              }}
+              activeDsl={firstRun ? null : ranQuery}
+              rows={result?.rows ?? NO_ROWS}
+              hrefFor={companyHref}
             />
             <ColumnPicker
               available={availableColumns}
