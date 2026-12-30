@@ -207,10 +207,19 @@ straight onto a Synology NAS, Unraid, or any Docker host:
 
 ## Surfaces
 
-- **CLI** — `crible screen`, `export`, `presets`, `status`, `ingest`, `compute`. A company listed
+- **CLI** — `crible screen`, `alert`, `export`, `presets`, `status`, `ingest`, `compute`. A company listed
   on several exchanges has one row per listing; `--listings main` keeps
   [its main one](docs/INDICATORS.md#main-listing), which is what the SPA shows until
   « All listings » is ticked (`"listings": "main"` in the API, which also defaults to all).
+  `crible alert swedish-value "piotroski_f >= 7 AND country = 'SE'" --url https://ntfy.sh/your-topic`
+  tells which companies are new in a screen, and which left it, since its last run: put it on a
+  cron after the refresh. It posts plain text (`CRIBLE_ALERT_URL` does the same as `--url`), so a chat
+  webhook that wants JSON refuses it. Every run is remembered, without a URL too: `--dry-run`
+  shows the message and leaves the change to the scheduled run. It follows main listings unless
+  you pass `--listings all`; one that moves to another exchange is recognised by the company's
+  name: a rename at the same time shows as one new and one gone, and one company that replaces
+  another of the same name goes unseen. The state is in `alerts/` in the data directory:
+  `bootstrap --force` keeps it, `crible clean` deletes it with the rest.
 - **HTTP API** — FastAPI; the SPA is served from the same origin in production.
 - **SPA** — React/Vite dense grid, a query builder over every snapshot column (typed
   operators, AND/OR groups) that composes the same DSL, company drawer with score

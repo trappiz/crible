@@ -28,10 +28,11 @@ crible screen "piotroski_f >= 7 AND country IN ('FR','DE')" --sort -composite_ra
 crible screen --preset quality --listings main --format json --columns name,roic,cap_eur,price_asof
 crible stats --symbol AIR.PA roic gross_margin --listings main   # its value and percentile among its peers
 crible export "altman_z > 2.99" --out results.csv      # up to 10,000 rows
+crible alert value "piotroski_f >= 7" --dry-run        # what changed since its last run without --dry-run
 ```
 
 - `field op value` with `> >= < <= = !=` or `IN (…)`, joined by `AND`, `OR`, `NOT` and parentheses. Strings are quoted (`'FR'`), numbers and `true` or `false` are bare. Exclusion is `NOT sector IN ('Financials')`: `NOT IN` does not exist. An empty query means no filter.
-- `--listings main` keeps one row per company, as the site does. Without it, a company comes once per exchange. Use it for every list of companies and every `stats`, not to look up one symbol. Only a dataset older than the `main_listing` column refuses it.
+- `--listings main` keeps one row per company, as the site does. Without it, a company comes once per exchange. Use it for every list of companies and every `stats`, not to look up one symbol.
 - `--sort` takes `-field` for descending, and several fields separated by commas.
 - The table shows the fields of the query and of the sort; `--columns a,b` chooses them. **Always pass `--columns` with `--format csv` or `json`**, which print the 300 columns otherwise (10 kB a row). Every format stops at 50 rows unless you pass `--limit`; the CSV does not say the total.
 - There are no aliases: `roe`, `pe` and `per` do not exist. P/E is `price_to_earnings_ratio`, ROE is `return_on_equity`, dividend yield is `weighted_dividend_yield`. An unknown field fails with the closest name; `crible fields | grep margin` finds the others.
@@ -77,13 +78,13 @@ To compute, crawl or publish, the complete dataset is needed: `crible bootstrap`
 **These replace or delete the user's data: run them only when the user asked for it.** `bootstrap --force` replaces all of a complete dataset, crawled data and imported prices included; the old one stays until the new one is complete. Asking for the published dataset is not asking for this: say what would be lost and offer another `--data-dir`. `clean` deletes it, with `--yes` without asking.
 
 ```bash
-crible ingest --bootstrap                   # load the list of companies, once (not the dataset)
-crible ingest --once --limit 50             # one crawl cycle; --symbols OVH.PA,MC.PA for chosen ones
-crible ingest --loop                        # continuous crawl
-crible refresh --deadline 9000              # one bounded pass with the audited sources (SEC, ESEF)
-crible import-prices huggingface            # US prices; tradingview for the world, or a Stooq zip
+crible ingest --bootstrap           # load the list of companies, once (not the dataset)
+crible ingest --once --limit 50     # one crawl cycle; --symbols OVH.PA,MC.PA for chosen ones
+crible ingest --loop                # continuous crawl
+crible refresh --deadline 9000      # one bounded pass with the audited sources (SEC, ESEF)
+crible import-prices huggingface    # US prices; tradingview for the world, or a Stooq zip
 crible compute
-crible export-site --out site-data          # the files of the hosted screener; refuses a thin snapshot
+crible export-site --out site-data  # the files of the hosted screener; refuses a thin snapshot
 ```
 
 - `refresh --max-minutes N` limits the whole run and still computes and publishes; partial work resumes at the next one. `--edgar-bulk` downloads about 1.4 GB more.
