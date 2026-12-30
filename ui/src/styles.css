@@ -856,7 +856,7 @@ table.inventory td.note {
   background: color-mix(in srgb, var(--color-loss) 12%, transparent);
 }
 
-.invest-insufficient .invest-signal-badge {
+.invest-not_rated .invest-signal-badge {
   color: var(--color-muted);
 }
 
