@@ -82,7 +82,9 @@ const SCORES: [string, string, string[]][] = [
 ];
 // of the last census and price, not of a period: the API adds them when it
 // reads the snapshot
-const TRADING_FIELDS = ["avg_turnover_eur", "price_age_days"];
+const TRADING_FIELDS = [
+  "avg_turnover_eur", "price_age_days", "insider_net_eur_90d", "insider_buyers_90d", "short_interest",
+];
 // earnings backed by cash — the cash-quality preset's inputs + quality checks
 const CASH_QUALITY = [
   "ebitda_margin", "fcf_margin", "fcf_conversion", "income_quality_ratio",

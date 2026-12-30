@@ -152,6 +152,36 @@ def screen(
         typer.echo(f"({len(rows)} of {total} matching rows)" if limit else f"{total} matching rows")
 
 
+@app.command("fetch-fi")
+def fetch_fi(
+    gleif: bool = typer.Option(
+        False,
+        "--gleif",
+        help="Also download the ISIN→LEI file (about 200 MB, weekly at most): without it, short positions"
+        " are only known for companies in the insider register of the last 90 days",
+    ),
+) -> None:
+    """Fetch insider trades and short positions of Swedish companies (Finansinspektionen).
+
+    To be scheduled, once a day for instance: figures fetched more than 7 days ago are left out.
+    """
+    from crible import config
+    from crible.finansinspektionen import fetch_register
+
+    try:
+        if gleif:
+            from crible.providers.gleif import fetch_gleif
+
+            fetch_gleif(config.data_dir())
+        table = fetch_register(config.data_dir())
+    except Exception as exc:  # noqa: BLE001 — a download that failed, whatever raised it
+        _fail(str(exc))
+    typer.echo(
+        f"{len(table)} ISINs: {int(table['insider_net_eur_90d'].notna().sum())} with insider trades,"
+        f" {int(table['short_interest'].notna().sum())} with short positions"
+    )
+
+
 @app.command()
 def alert(
     name: str = typer.Argument(..., help="What to call it, e.g. swedish-value"),

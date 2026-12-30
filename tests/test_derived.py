@@ -12,6 +12,7 @@ from crible import derived
 from crible import runtime as runtime_module
 from crible.compute.snapshot import publish_snapshot
 from crible.dsl.parser import DslError
+from crible.finansinspektionen import FI_COLUMNS, register_path
 from crible.runtime import Runtime
 from crible.signal import CHECKED, MIN_CHECKS
 
@@ -45,6 +46,21 @@ def runtime(tmp_path):
     return Runtime(data_dir=tmp_path)
 
 
+def _register(tmp_path, isins: list[str], days_ago: int = 0) -> None:
+    path = register_path(tmp_path)
+    path.parent.mkdir(exist_ok=True)
+    fetched = (date.today() - timedelta(days=days_ago)).isoformat()
+    pd.DataFrame(
+        {
+            "isin": isins,
+            "insider_net_eur_90d": 5e4,
+            "insider_buyers_90d": 2.0,
+            "short_interest": 0.02,
+            "fetched": fetched,
+        }
+    ).to_parquet(path)
+
+
 def _symbols(runtime, query: str) -> list[str]:
     return sorted(runtime.screen(query)[0]["symbol"])
 
@@ -57,6 +73,7 @@ def test_they_are_screened_like_any_field(runtime) -> None:
     assert _symbols(runtime, "invest_signal IN ('mixed', 'favorable')") == ["VOLV-A.ST"]
     assert _symbols(runtime, "invest_signal = 'not_rated'") == ["SAP.DE"]
     assert set(derived.DERIVED_FIELDS) <= {f["name"] for f in runtime.fields()}
+    assert set(derived.DERIVED_FIELDS) - set(FI_COLUMNS) <= {f["name"] for f in runtime.fields()}
 
 
 def test_a_field_without_its_source_is_refused_until_it_arrives(runtime, tmp_path) -> None:
@@ -66,6 +83,33 @@ def test_a_field_without_its_source_is_refused_until_it_arrives(runtime, tmp_pat
         runtime.screen("avg_turnover_eur > 0")
     (tmp_path / "away").rename(census)
     assert _symbols(runtime, "avg_turnover_eur > 0") == ["VOLV-B.ST"]
+
+
+def test_the_register_is_read_when_it_arrives_and_until_it_is_a_week_old(runtime, tmp_path) -> None:
+    query = "short_interest > 0 AND insider_buyers_90d >= 2 AND insider_net_eur_90d > 0"
+    with pytest.raises(DslError):
+        runtime.screen(query)
+    _register(tmp_path, ["SE1"])
+    assert _symbols(runtime, query) == ["VOLV-B.ST"]
+    assert set(derived.DERIVED_FIELDS) <= {f["name"] for f in runtime.fields()}
+    assert runtime.company("VOLV-B.ST")["periods"][0]["short_interest"] == 0.02
+    _register(tmp_path, ["SE1", "SE2"], days_ago=7)
+    assert _symbols(runtime, query) == ["VOLV-A.ST", "VOLV-B.ST"]
+    _register(tmp_path, ["SE1"], days_ago=8)
+    with pytest.raises(DslError):  # not the figures of another season, shown as today's
+        runtime.screen(query)
+
+
+def test_the_register_uses_the_isin_of_the_census_where_the_universe_has_none(tmp_path) -> None:
+    _register(tmp_path, ["SE1"])
+    rows = pd.DataFrame(
+        {
+            "symbol": ["A.ST", "B.ST", "C.ST", "D.ST"],
+            "isin": ["SE1", None, None, "SE4"],
+            "company_group": ["SE1", "SE1", "sym:C.ST", "SE4"],
+        }
+    )
+    assert derived.derive(rows, tmp_path)["short_interest"].fillna(-1).tolist() == [0.02, 0.02, -1, -1]
 
 
 def test_a_company_has_them_on_its_latest_period_only(runtime) -> None:

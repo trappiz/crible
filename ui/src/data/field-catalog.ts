@@ -116,6 +116,9 @@ const CATALOG: Record<string, CatalogEntry> = {
   avg_turnover_eur: { label: "Avg daily turnover (EUR, 30d)", group: "Trading" },
   price_age_days: { label: "Price age (days)", group: "Trading" },
   invest_signal: { label: "Invest signal", group: "Scores" },
+  insider_net_eur_90d: { label: "Insider net buying (EUR, 90d, Sweden)", group: "Trading" },
+  insider_buyers_90d: { label: "Insiders buying (90d, Sweden)", group: "Trading" },
+  short_interest: { label: "Reported short positions (Sweden)", group: "Trading" },
   // scores
   piotroski_f: { label: "Piotroski F", group: "Scores" },
   altman_z: { label: "Altman Z", group: "Scores" },

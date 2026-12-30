@@ -64,6 +64,9 @@ secteur…) sont les mêmes sur chaque exercice ; les ratios de cours ne sont qu
 | `avg_turnover_eur` | average daily turnover, in euros | ≥ 0 | higher · plus haut | — |
 | `price_age_days` | days since the date of the price | ≥ 0 | lower · plus bas | — |
 | `invest_signal` | tier from 13 of the checks above | 4 values | context | — |
+| `insider_net_eur_90d` | insider purchases − sales over 90 days, in euros (Sweden) | any | higher · plus haut | — |
+| `insider_buyers_90d` | insiders who bought over 90 days (Sweden) | ≥ 0 | higher · plus haut | — |
+| `short_interest` | reported net short positions / capital (Sweden) | 0 to 1 | lower · plus bas | — |
 
 Direction reminder: distress and manipulation scores are **risk** measures (lower is
 safer); value and quality metrics are **opportunity** measures (higher is better).
@@ -1255,6 +1258,44 @@ financières et l'immobilier ne sont pas notés : les modèles de détresse ne s
 Comme les deux champs de la section 34, il n'est pas dans le snapshot : l'API, la CLI et le serveur
 MCP le calculent à la lecture, pour le dernier exercice uniquement. Un snapshot qui a moins de 5 des
 13 colonnes n'a pas ce champ, le site hébergé non plus, mais son tiroir affiche le verdict.
+## 35. Swedish registers — `insider_net_eur_90d`, `insider_buyers_90d`, `short_interest`
+
+**Formula** — `insider_net_eur_90d = Σ purchases − Σ sales` of the last 90 days, in euros at the
+rate of the day of the fetch; `insider_buyers_90d` = the people among the purchases;
+`short_interest = Σ net short positions above 0.1% / share capital`
+
+**EN** — From two registers of Finansinspektionen, for the companies in them only. Like the two
+fields above they are not in the snapshot and are read next to its latest fiscal period, on an
+instance that ran `crible fetch-fi`. **That command has to be scheduled**, once a day for
+instance: figures fetched more than 7 days ago are left out, and a filter on them is then refused
+as an unknown field.
+
+- Shares bought and sold only. Allotments, gifts, options, share programmes and trades at no
+  price do not count, nor does a notification that was revised or withdrawn.
+- `short_interest` is a fraction: 0.0336 is 3.36%. Positions under 0.1% of the capital are not
+  reported, so an empty value does not mean that nobody is short.
+- Trades are totalled per ISIN. Some notifications carry the LEI of another company, so the
+  other share classes and the short positions are matched only when the LEI and the name of the
+  issuer agree, or when GLEIF gives that LEI for the ISIN. Otherwise the field stays empty.
+- `crible fetch-fi --gleif` downloads the GLEIF file (about 200 MB). Without it, a company that has
+  no notification of the last 90 days has no `short_interest`.
+
+**FR** — Tirés de deux registres de Finansinspektionen, pour les seules sociétés qui y figurent.
+Comme les deux champs précédents, ils ne sont pas dans le snapshot et se lisent à côté de son
+dernier exercice, sur une instance qui a lancé `crible fetch-fi`. **Cette commande est à
+planifier**, une fois par jour par exemple : des chiffres récupérés il y a plus de 7 jours sont
+écartés, et un filtre sur ces champs est alors refusé comme un champ inconnu.
+
+- Achats et ventes d'actions seulement. Attributions, dons, options, programmes d'actions et
+  opérations à prix nul ne comptent pas, ni une déclaration révisée ou retirée.
+- `short_interest` est une fraction : 0,0336 vaut 3,36 %. Les positions sous 0,1 % du capital ne
+  sont pas déclarées : une valeur vide ne veut pas dire que personne n'est vendeur à découvert.
+- Les opérations sont totalisées par ISIN. Certaines déclarations portent le LEI d'une autre
+  société : les autres catégories d'actions et les positions courtes ne sont rattachées que si le
+  LEI et le nom de l'émetteur concordent, ou si GLEIF donne ce LEI pour l'ISIN. Sinon le champ
+  reste vide.
+- `crible fetch-fi --gleif` télécharge le fichier GLEIF (environ 200 Mo). Sans lui, une société
+  sans déclaration sur les 90 derniers jours n'a pas de `short_interest`.
 
 ---
 
