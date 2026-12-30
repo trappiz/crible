@@ -9,6 +9,7 @@ from pathlib import Path
 
 import typer
 
+from crible import store
 from crible.dsl.parser import DslError
 from crible.presets import PRESETS
 from crible.runtime import Runtime, SnapshotMissingError
@@ -149,6 +150,66 @@ def screen(
         if not rows.empty:  # --limit 0 is a count: no pandas "Empty DataFrame" banner
             typer.echo(rows.to_string(index=False))
         typer.echo(f"({len(rows)} of {total} matching rows)" if limit else f"{total} matching rows")
+
+
+@app.command()
+def alert(
+    name: str = typer.Argument(..., help="What to call it, e.g. swedish-value"),
+    query: str = typer.Argument(None, help="Filter DSL, as in `crible screen`"),
+    preset: str = typer.Option(None, "--preset", help="Watch a named preset instead of a query"),
+    listings: str = typer.Option("main", "--listings", help="main (one row per company) | all"),
+    url: str = typer.Option(
+        None,
+        "--url",
+        envvar="CRIBLE_ALERT_URL",
+        help="Also POST the message there on the first run and when something changed: ntfy,"
+        " or an endpoint that takes a plain-text body",
+    ),
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="Only show the message: send nothing, and leave the change to the next run"
+    ),
+) -> None:
+    """Tell which companies are new in a screen, and which left it, since the last run.
+
+    Every run is remembered, with or without --url: use --dry-run to look at an
+    alert that a scheduled run sends."""
+    from crible import alerts, config
+
+    main_only = _main_only(listings)
+    dsl = _resolve_query(query, preset)
+    if not dsl.strip():
+        _fail("an alert needs a query or a --preset")
+    try:
+        rows, total = Runtime.from_env().screen(
+            dsl, sort="symbol", limit=store.EXPORT_LIMIT, main_only=main_only, columns=["symbol", "name"]
+        )
+        if total > len(rows):
+            _fail(f"{total} rows match: narrow the query, an alert follows {len(rows)} at most")
+        matching = {
+            s: n if isinstance(n, str) else s for s, n in zip(rows["symbol"], rows["name"], strict=True)
+        }
+        change = alerts.compare(config.data_dir(), name, dsl, matching, main_only)
+    except SnapshotMissingError as exc:
+        _fail(str(exc))
+    except DslError as exc:
+        _fail(f"invalid query: {exc}")
+    except (ValueError, OSError) as exc:
+        _fail(str(exc))
+    typer.echo(change.message())
+    if dry_run:
+        return
+    try:
+        with alerts.remembering(config.data_dir(), name, dsl, matching, main_only):
+            if url and change.changed:
+                try:
+                    alerts.send(url, change.message())
+                except Exception as exc:  # noqa: BLE001 — not remembered: the next run tells it again
+                    # never the URL, whose topic may be a secret
+                    status = getattr(getattr(exc, "response", None), "status_code", None)
+                    answer = f", HTTP {status}" if status else ""
+                    _fail(f"the alert could not be sent ({type(exc).__name__}{answer})")
+    except OSError as exc:
+        _fail(f"the alert could not be remembered — {exc}")
 
 
 @app.command()
