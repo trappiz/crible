@@ -22,13 +22,13 @@ Identité « terminal phosphore » : un instrument financier souverain. Fond noi
 | loss / danger | `oklch(0.64 0.20 22)` | `oklch(0.52 0.19 25)` | Deltas négatifs, erreurs, destructif |
 | warn | `oklch(0.80 0.13 90)` | `oklch(0.55 0.12 90)` | Données périmées, red flags Beneish (jaune, distinct de l'ambre) |
 
-Règles : gain/perte toujours accompagnés du signe (jamais couleur seule). Ambre = interaction ; s'il apparaît sur une donnée, c'est un bug de design.
+Règles : gain/perte toujours accompagnés du signe (jamais couleur seule). Ambre = interaction ; s'il apparaît sur une donnée, c'est un bug de design. Ces valeurs sont celles par défaut : dans Status → Appearance, le lecteur peut remplacer l'ambre par une autre teinte, qui devient alors le seul signal interactif (fg, muted et accent suivent ; les séries des graphiques passent à un autre trio, fixe ; gain/perte/warn ne changent pas).
 
 ## Typography
 
 - **La mono système est la voix de l'outil** : wordmark, chiffres (`tabular-nums`, alignés droite), query bar DSL, badges de provenance. `--font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, "Cascadia Mono", Consolas, monospace`.
 - Sans système pour labels et prose : `--font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`. **Aucune font fetchée** (NFR-013) — la contrainte EST l'identité.
-- Échelle fixe dense : body 13px/1.45 · h1 20px/1.3 · small 11px/1.35. Pas de fluid type.
+- Échelle fixe dense : body 13px/1.45 · h1 20px/1.3 · small 11px/1.35. Pas de fluid type ; le lecteur peut agrandir ou réduire toute l'échelle (90 à 150 %) au même endroit.
 
 ## Components
 

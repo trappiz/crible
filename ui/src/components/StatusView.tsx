@@ -9,11 +9,14 @@
 import { useEffect, useState } from "react";
 import { STATIC_MODE, status, type StatusResponse } from "../data";
 import type { ThemePref } from "../theme";
+import type { Appearance } from "../appearance";
 import { AppearanceSection } from "./AppearanceSection";
 
 interface Props {
   pref: ThemePref;
   onPref: (pref: ThemePref) => void;
+  appearance: Appearance;
+  onAppearance: (appearance: Appearance) => void;
 }
 
 const FRESHNESS_ORDER = ["<7d", "<30d", "<90d", "stale", "never"];
@@ -57,7 +60,7 @@ function Skeleton() {
 
 const REFRESH_MS = 30_000;
 
-export function StatusView({ pref, onPref }: Props) {
+export function StatusView(appearanceProps: Props) {
   const [data, setData] = useState<StatusResponse | null>(null);
   const [failed, setFailed] = useState(false);
   const [fetchedAt, setFetchedAt] = useState<number | null>(null);
@@ -110,7 +113,7 @@ export function StatusView({ pref, onPref }: Props) {
       ) : (
         <Observatory data={data} fetchedAt={fetchedAt} />
       )}
-      <AppearanceSection pref={pref} onPref={onPref} />
+      <AppearanceSection {...appearanceProps} />
     </section>
   );
 }

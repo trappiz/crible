@@ -9,6 +9,7 @@
 // request may land: an older response arriving late is dropped whole.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { applyAppearance, loadAppearance, saveAppearance } from "./appearance";
 import {
   DslApiError,
   EngineError,
@@ -101,6 +102,7 @@ export default function App() {
   const [themePref, setThemePref] = useState(() => loadThemePref());
   const [systemLight, setSystemLight] = useState(() => prefersLight());
   const theme = effectiveTheme(themePref, systemLight);
+  const [appearance, setAppearance] = useState(() => loadAppearance());
   const [query, setQuery] = useState(() => route.q ?? DEFAULT_QUERY);
   const [ranQuery, setRanQuery] = useState<string | null>(null);
   const [sort, setSort] = useState<string | null>(route.sort ?? DEFAULT_SORT);
@@ -151,6 +153,11 @@ export default function App() {
     applyTheme(theme);
     saveThemePref(themePref);
   }, [theme, themePref]);
+
+  useEffect(() => {
+    applyAppearance(appearance);
+    saveAppearance(appearance);
+  }, [appearance]);
 
   // The single screening entry point: runs the query in the engine and makes
   // the URL remember the screen (replace — a run is not a history entry).
@@ -560,7 +567,14 @@ export default function App() {
         </>
       )}
 
-      {route.view === "status" && <StatusView pref={themePref} onPref={setThemePref} />}
+      {route.view === "status" && (
+        <StatusView
+          pref={themePref}
+          onPref={setThemePref}
+          appearance={appearance}
+          onAppearance={setAppearance}
+        />
+      )}
 
       {route.company && (
         <CompanyDrawer

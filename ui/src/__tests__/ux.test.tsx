@@ -10,6 +10,7 @@ import App, { PAGE_SIZE } from "../App";
 import { parseHash } from "../router";
 import { SearchBox } from "../components/SearchBox";
 import { PresetsMenu } from "../components/PresetsMenu";
+import { DEFAULT_APPEARANCE } from "../appearance";
 import { StatusView } from "../components/StatusView";
 
 const ROWS = [
@@ -467,7 +468,7 @@ describe("status observatory", () => {
     );
     vi.useFakeTimers();
     try {
-      render(<StatusView pref="dark" onPref={() => {}} />);
+      render(<StatusView pref="dark" onPref={() => {}} appearance={DEFAULT_APPEARANCE} onAppearance={() => {}} />);
       await act(async () => {
         await vi.advanceTimersByTimeAsync(0); // flush the initial load
       });
