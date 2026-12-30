@@ -14,6 +14,7 @@ import {
 import { company, requestFetch, STATIC_MODE, type CompanyDetail } from "../data";
 import { fieldLabel } from "../data/field-catalog";
 import { formatCell, formatNumber } from "../format";
+import { ImpliedGrowth } from "./ImpliedGrowth";
 import { LiveQuote } from "./LiveQuote";
 import { PeriodRow, PeriodTable, sparsePeriodFlags, STATEMENT_FIELDS } from "./PeriodTable";
 import { PriceChart } from "./PriceChart";
@@ -587,6 +588,7 @@ function DrawerSections({ symbol, detail }: { symbol: string; detail: CompanyDet
                   />
                 ))}
               </PeriodTable>
+              <ImpliedGrowth latest={latest} profile={detail.profile} />
               <h3 id="drawer-momentum" tabIndex={-1}>Momentum</h3>
               <PeriodTable periods={latestOnly} labels={latestLabels}>
                 {MOMENTUM_FIELDS.map((field) => (

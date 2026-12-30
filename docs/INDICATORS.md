@@ -1171,6 +1171,33 @@ Dépend du cours : dernier exercice uniquement.
 
 ---
 
+## Implied growth (company drawer) · Croissance implicite (tiroir société)
+
+**Formula** — the `g` that solves
+`market_cap = Σ(t=1..10) FCF·(1+g)^t / (1+r)^t + FCF·(1+g)^10·(1+gT) / ((r − gT)·(1+r)^10)`,
+with `r` the discount rate (default 10 %) and `gT` the terminal growth (default 2 %), both set by
+the reader. `FCF` is `ttm_free_cash_flow`, or the `free_cash_flow` of the latest year without it.
+Worked out in the browser (`ui/src/implied-growth.ts`): not a column, so not filterable.
+
+**EN** — The yearly growth of free cash flow over ten years at which the discounted flows equal the
+market value. Free cash flow is operating cash flow less capital expenditure, after interest: it is
+set against the market value, not the enterprise value, and changes in debt are ignored (a filer that
+books its interest under financing has a free cash flow before interest, and an implied growth too
+low). Both figures are in `reporting_currency`. No result when that currency, the price's or the sector is
+unknown, for Financials and Real Estate, with a price over 30 days old, a free cash flow that is
+zero, negative or above the market value, `r ≤ gT`, or a `g` outside −50 % to +50 %.
+
+**FR** — La croissance annuelle du free cash flow sur dix ans pour laquelle les flux actualisés
+égalent la valeur de marché. Le free cash flow est le flux d'exploitation moins les
+investissements, après intérêts : il se compare à la valeur de marché, pas à la valeur
+d'entreprise, et les variations de dette sont ignorées (qui classe ses intérêts en financement a un
+free cash flow avant intérêts, et une croissance implicite trop basse). Les deux montants sont en
+`reporting_currency`. Pas de résultat quand cette devise, celle du cours ou le secteur est inconnu, pour
+Financials et Real Estate, avec un cours de plus de 30 jours, un free cash flow nul, négatif ou
+supérieur à la valeur de marché, `r ≤ gT`, ou un `g` hors de −50 % à +50 %.
+
+---
+
 ## Main listing
 
 `main_listing` is true on exactly one symbol per company. The screener shows only those by default

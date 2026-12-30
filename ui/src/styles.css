@@ -392,6 +392,35 @@ button.fetch-now:hover {
   margin: var(--space-1) 0 0;
 }
 
+.implied-growth-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.implied-growth-inputs input {
+  width: 72px;
+  margin-left: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--scale-small);
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-bg);
+  color: var(--color-fg);
+  border: 1px solid color-mix(in srgb, var(--color-muted) 40%, transparent);
+  border-radius: var(--radius-sm);
+}
+
+.implied-growth-inputs input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-glow);
+}
+
+.implied-growth-result {
+  margin: var(--space-2) 0;
+  max-width: 72ch;
+}
+
 .badge {
   display: inline-block;
   font-size: var(--scale-small);
