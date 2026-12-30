@@ -24,6 +24,13 @@ const MIN_PEERS = 5;
 
 const placed = (f: PeerField): boolean => f.n >= MIN_PEERS && f.value !== null && f.percentile !== null;
 
+// rounded, but 0 and 100 only when no one, or everyone, is on that side
+function place(percentile: number): string {
+  if (percentile > 0 && percentile < 0.5) return "<1";
+  if (percentile < 100 && percentile >= 99.5) return ">99";
+  return String(Math.round(percentile));
+}
+
 export function PeerContext({ symbol, priceAsof }: { symbol: string; priceAsof: string | null }) {
   const [stats, setStats] = useState<PeerStats | null>(null);
 
@@ -44,7 +51,9 @@ export function PeerContext({ symbol, priceAsof }: { symbol: string; priceAsof: 
   if (!rows.some(({ field }) => placed(field))) return null;
 
   const { region, sector, rows: size, listings } = stats.group;
-  const priced = rows.some(({ name, field }) => PRICED.includes(name) && field.value !== null);
+  const multiples = rows.filter(({ name }) => PRICED.includes(name)).map(({ field }) => field);
+  const ownPrice = multiples.some((f) => f.value !== null);
+  const priced = ownPrice || multiples.some((f) => f.n >= MIN_PEERS && f.median !== null);
 
   return (
     <section aria-labelledby="drawer-peers">
@@ -77,7 +86,7 @@ export function PeerContext({ symbol, priceAsof }: { symbol: string; priceAsof: 
                       <line className="peer-middle" x1="50%" x2="50%" y1="2" y2="8" />
                       <line className="peer-mark" x1={`${field.percentile}%`} x2={`${field.percentile}%`} y1="0" y2="10" />
                     </svg>
-                    <span>{Math.round(field.percentile as number)}</span>
+                    <span>{place(field.percentile as number)}</span>
                   </>
                 ) : (
                   "—"
@@ -88,12 +97,12 @@ export function PeerContext({ symbol, priceAsof }: { symbol: string; priceAsof: 
         </tbody>
       </table>
       <p className="meta table-note">
-        Percentile: the share of the group with a lower figure, ties counting half; n: how many
-        have the figure. It says where the company sits, not whether that is good. The Value
-        rank counts a lower P/B as better, and the indicator guide a higher ROIC. Latest fiscal
-        year of each company, whose year-ends differ.
+        n: how many of the group have the figure. Percentile: the share of those n with a lower
+        one, ties counting half. It says where the company sits, not whether that is good. The
+        Value rank counts a lower P/B as better, and the indicator guide a higher ROIC. Each
+        company&apos;s latest fiscal year on file, which can be an old one; year-ends differ.
         {priced &&
-          ` Multiples use each company's last published close${priceAsof ? ` (here ${priceAsof})` : ""}.`}
+          ` Multiples use each company's last published close${ownPrice && priceAsof ? ` (here ${priceAsof})` : ""}.`}
       </p>
     </section>
   );

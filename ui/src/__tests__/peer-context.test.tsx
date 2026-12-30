@@ -88,6 +88,38 @@ describe("peer context — what it shows", () => {
     expect(rtl.queryByText(/2026-12-01/)).not.toBeInTheDocument();
   });
 
+  it("says the multiples follow the close even when only the peers have one", async () => {
+    const none = { value: null, percentile: null };
+    mocks.peerStats.mockResolvedValue(stats("A", { price_to_book_ratio: field({ ...none, median: 1.4 }), roic: field() }));
+    const { unmount } = render(<PeerContext symbol="A" priceAsof="2026-12-01" />);
+    expect(await rtl.findByText(/last published close\./)).toBeInTheDocument();
+    unmount();
+    // no multiple at all: too few peers for a median, no value of its own
+    mocks.peerStats.mockResolvedValue(stats("A", { price_to_book_ratio: field({ ...none, n: 3 }), roic: field() }));
+    render(<PeerContext symbol="A" priceAsof="2026-12-01" />);
+    await waitFor(() => expect(heading()).toBeInTheDocument());
+    expect(rtl.queryByText(/last published close/)).not.toBeInTheDocument();
+  });
+
+  it("says the percentile is over the companies that have the figure, whatever their last year", async () => {
+    mocks.peerStats.mockResolvedValue(stats("A", { price_to_earnings_ratio: field({ n: 6 }) }));
+    render(<PeerContext symbol="A" priceAsof={null} />);
+    const note = await rtl.findByText(/Percentile:/);
+    expect(note).toHaveTextContent(/n: how many of the group have the figure\. Percentile: the share of those n/);
+    expect(note).not.toHaveTextContent(/share of the group/);
+    expect(note).toHaveTextContent(/latest fiscal year on file, which can be an old one/);
+  });
+
+  // 100 would say that all are lower, the company included
+  it.each([
+    [99.8, ">99"], [0.2, "<1"], [99.4, "99"], [0.6, "1"], [100, "100"], [0, "0"],
+  ])("never rounds percentile %s to an end it did not reach", async (percentile, shown) => {
+    mocks.peerStats.mockResolvedValue(stats("A", { roic: field({ percentile }) }));
+    render(<PeerContext symbol="A" priceAsof={null} />);
+    await waitFor(() => expect(heading()).toBeInTheDocument());
+    expect(within(row(/ROIC/)).getAllByRole("cell")[2].textContent).toBe(shown);
+  });
+
   it("calls the rows listings on a dataset that does not know the main ones", async () => {
     mocks.peerStats.mockResolvedValue(stats("A", { roic: field() }, { listings: undefined }));
     render(<PeerContext symbol="A" priceAsof={null} />);
@@ -145,6 +177,21 @@ describe("peer context — races", () => {
     expect(container).toBeEmptyDOMElement();
     await act(async () => pending.get("BBB")!(stats("BBB", { roic: field({ value: 0.222 }) })));
     expect(rtl.getByText("0.222")).toBeInTheDocument();
+  });
+
+  it("keeps the current company when the previous one answers last, or fails", async () => {
+    const pending = new Map<string, { resolve: (s: PeerStats) => void; reject: (e: Error) => void }>();
+    mocks.peerStats.mockImplementation(
+      (symbol: string) => new Promise((resolve, reject) => pending.set(symbol, { resolve, reject })),
+    );
+    const { rerender } = render(<PeerContext symbol="AAA" priceAsof={null} />);
+    rerender(<PeerContext symbol="BBB" priceAsof={null} />);
+    rerender(<PeerContext symbol="CCC" priceAsof={null} />);
+    await act(async () => pending.get("CCC")!.resolve(stats("CCC", { roic: field({ value: 0.333 }) })));
+    await act(async () => pending.get("AAA")!.resolve(stats("AAA", { roic: field({ value: 0.111 }) })));
+    expect(rtl.getByText("0.333")).toBeInTheDocument();
+    await act(async () => pending.get("BBB")!.reject(new Error("API error 500")));
+    expect(rtl.getByText("0.333")).toBeInTheDocument();
   });
 
   it("takes the previous company's figures down at once", async () => {

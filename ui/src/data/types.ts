@@ -77,7 +77,7 @@ export interface FieldInfo {
 }
 
 /** One figure over the peer group; `n` counts the rows that have it. `value`
- *  and `percentile` (0–100, the share of the group below, ties half) are the
+ *  and `percentile` (0–100, the share of those rows below, ties half) are the
  *  symbol's own, null when it has none. */
 export interface PeerField {
   n: number;
