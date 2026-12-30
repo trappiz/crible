@@ -66,3 +66,23 @@ describe("api client — funnel", () => {
     ]);
   });
 });
+
+describe("api client — peerStats", () => {
+  it("asks for the main listings, encoded, and returns the answer", async () => {
+    const answer = { symbol: "BRK-B&x", group: { basis: "region×sector", rows: 9 }, fields: {} };
+    stub(200, answer);
+    expect(await apiClient.peerStats("BRK-B&x", ["roic", "gross_margin"])).toEqual(answer);
+    const url = new URL(String(vi.mocked(fetch).mock.calls[0][0]), "http://localhost");
+    expect(url.pathname).toBe("/api/stats");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      symbol: "BRK-B&x", fields: "roic,gross_margin", listings: "main",
+    });
+  });
+
+  it("is null for a symbol outside the snapshot and throws on another failure", async () => {
+    stub(404, { detail: "unknown symbol" });
+    expect(await apiClient.peerStats("NOPE", ["roic"])).toBeNull();
+    stub(422, { detail: { error: "unknown field", position: 0, hint: null } });
+    await expect(apiClient.peerStats("AIR.PA", ["roicc"])).rejects.toThrow(/422/);
+  });
+});

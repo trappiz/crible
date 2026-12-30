@@ -55,7 +55,7 @@ export function AppearanceSection({ pref, onPref, appearance, onAppearance }: Pr
           ))}
         </fieldset>
         <fieldset className="theme-pref">
-          <legend className="meta">colour</legend>
+          <legend className="meta">color</legend>
           {COLORS.map((color) => (
             <label key={color.name}>
               <input
@@ -73,7 +73,7 @@ export function AppearanceSection({ pref, onPref, appearance, onAppearance }: Pr
             </label>
           ))}
           <label>
-            Any other{" "}
+            Any other hue{" "}
             <input
               className="hue-slider"
               type="range"
@@ -85,7 +85,7 @@ export function AppearanceSection({ pref, onPref, appearance, onAppearance }: Pr
           </label>
         </fieldset>
         <button disabled={isDefault} onClick={() => onAppearance(DEFAULT_APPEARANCE)}>
-          Reset size and colour
+          Reset size and color
         </button>
       </div>
     </>

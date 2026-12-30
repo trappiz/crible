@@ -12,13 +12,13 @@ export interface Appearance {
 
 export const DEFAULT_APPEARANCE: Appearance = { hue: null, textSize: 100 };
 
+// no green: it is the colour of a gain (--color-gain)
 export const COLORS: { name: string; hue: number | null }[] = [
   { name: "Amber", hue: null },
   { name: "Teal", hue: 195 },
   { name: "Blue", hue: 250 },
   { name: "Violet", hue: 300 },
   { name: "Pink", hue: 350 },
-  { name: "Green", hue: 150 },
 ];
 
 export const TEXT_SIZES: { name: string; value: number }[] = [
@@ -75,7 +75,12 @@ export function loadAppearance(): Appearance {
 
 export function saveAppearance(appearance: Appearance): void {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(appearance));
+    // the default is not a choice: nothing is stored for who never made one
+    if (appearance.hue === DEFAULT_APPEARANCE.hue && appearance.textSize === DEFAULT_APPEARANCE.textSize) {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(appearance));
+    }
   } catch {
     /* non-persistent is fine */
   }

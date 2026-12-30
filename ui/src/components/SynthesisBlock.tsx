@@ -41,6 +41,11 @@ const ATTENTION_PHRASES: Record<string, Partial<Record<"bad" | "warn", string>> 
   dividend_coverage: { bad: "dividend not covered by earnings", sectionId: "drawer-cash" },
 };
 
+// the distress models are not made for companies whose business is leverage:
+// there they are not applicable — neither pass, fail nor missing
+const DISTRESS_MODELS = ["altman_z", "zmijewski_score", "ohlson_o"];
+const UNFIT_SECTORS = ["Financials", "Real Estate"];
+
 const ATTENTION_CAP = 6;
 const THIN_DATA_BELOW = 5;
 
@@ -65,13 +70,23 @@ function numeric(latest: Record<string, unknown>, column: string): number | null
   return typeof raw === "number" && Number.isFinite(raw) ? raw : null;
 }
 
+export function distressModelsApply(latest: Record<string, unknown>): boolean {
+  return !UNFIT_SECTORS.includes(String(latest.sector));
+}
+
 export function synthesize(latest: Record<string, unknown>): {
   families: FamilySummary[];
   attention: AttentionItem[];
   decidable: number;
   total: number;
 } {
-  const families = FAMILIES.map(({ name, columns }) => {
+  const applicable = distressModelsApply(latest)
+    ? FAMILIES
+    : FAMILIES.map(({ name, columns }) => ({
+        name,
+        columns: columns.filter((column) => !DISTRESS_MODELS.includes(column)),
+      }));
+  const families = applicable.map(({ name, columns }) => {
     const counts = { good: 0, bad: 0, warn: 0, missing: 0 };
     for (const column of columns) {
       const value = numeric(latest, column);
@@ -87,7 +102,7 @@ export function synthesize(latest: Record<string, unknown>): {
 
   const attention: AttentionItem[] = [];
   for (const kindWanted of ["bad", "warn"] as const) {
-    for (const { columns } of FAMILIES) {
+    for (const { columns } of applicable) {
       for (const column of columns) {
         const value = numeric(latest, column);
         if (value === null || verdictKind(column, value) !== kindWanted) continue;
@@ -109,10 +124,10 @@ function kindGlyph(kind: VerdictKind): string {
 
 // ---------------------------------------------------------------- invest signal
 // One deterministic tier from the SAME verdict table the counters use — no
-// second rule set. Mechanical thresholds, never advice. The API serves the same rules
-// as the field invest_signal (src/crible/signal.py): signal-golden.json locks the two.
+// second rule set. Mechanical thresholds, never advice. The API has the same rules
+// as the field invest_signal (src/crible/signal.py): signal-golden.json compares the two.
 
-export type InvestSignal = "favorable" | "mixed" | "unfavorable" | "insufficient";
+export type InvestSignal = "favorable" | "mixed" | "unfavorable" | "not_rated";
 
 export interface InvestVerdict {
   signal: InvestSignal;
@@ -120,10 +135,7 @@ export interface InvestVerdict {
 }
 
 // a distress-model red flag vetoes on its own — solvency first
-const CRITICAL_COLUMNS = ["piotroski_f", "altman_z", "zmijewski_score", "ohlson_o"];
-
-// the distress models were not fitted on companies whose business is leverage
-const UNFIT_SECTORS = ["Financials", "Real Estate"];
+const CRITICAL_COLUMNS = ["piotroski_f", ...DISTRESS_MODELS];
 
 // a pass share alone would reward the company that says the least
 const FAVORABLE_MIN_CHECKS = 8;
@@ -132,18 +144,20 @@ const FAVORABLE_MIN_COMPOSITE = 55;
 
 export function investVerdict(latest: Record<string, unknown>): InvestVerdict {
   const { families, decidable } = synthesize(latest);
-  if (UNFIT_SECTORS.includes(String(latest.sector))) {
+  if (!distressModelsApply(latest)) {
     return {
-      signal: "insufficient",
-      reason: `these checks are not made for ${String(latest.sector).toLowerCase()} — compare with its peers instead`,
+      signal: "not_rated",
+      reason: `the distress models are not made for ${String(latest.sector).toLowerCase()} — compare with its peers instead`,
     };
   }
   if (decidable < THIN_DATA_BELOW) {
     return {
-      signal: "insufficient",
+      signal: "not_rated",
       reason: `only ${decidable} checks decidable — too thin to call`,
     };
   }
+  // still rated, but nobody knows whether the distress models apply to it
+  const unknownSector = latest.sector ? "" : " · sector unknown";
   const good = families.reduce((n, f) => n + f.good, 0);
   const bad = families.reduce((n, f) => n + f.bad, 0);
   const warn = families.reduce((n, f) => n + f.warn, 0);
@@ -152,14 +166,14 @@ export function investVerdict(latest: Record<string, unknown>): InvestVerdict {
     return value !== null && verdictKind(column, value) === "bad";
   });
   if (critical.length > 0) {
-    return { signal: "unfavorable", reason: `distress red flag: ${critical.join(", ")}` };
+    return { signal: "unfavorable", reason: `distress red flag: ${critical.join(", ")}${unknownSector}` };
   }
   if (bad >= 2) {
-    return { signal: "unfavorable", reason: `${bad} failed checks of ${decidable}` };
+    return { signal: "unfavorable", reason: `${bad} failed checks of ${decidable}${unknownSector}` };
   }
   const composite = numeric(latest, "composite_rank");
-  const income = numeric(latest, "net_income");
-  const loss = income !== null && income <= 0;
+  // last fiscal year or last twelve months; only a known loss blocks favorable
+  const loss = ["net_income", "ttm_net_income"].some((column) => (numeric(latest, column) ?? 0) < 0);
   if (
     bad === 0 &&
     warn <= 1 &&
@@ -172,14 +186,17 @@ export function investVerdict(latest: Record<string, unknown>): InvestVerdict {
       signal: "favorable",
       reason:
         `${good}/${decidable} checks pass, no red flag` +
-        (composite !== null ? `, composite ${formatNumber(composite)}` : ""),
+        (composite !== null ? `, composite ${formatNumber(composite)}` : "") +
+        unknownSector,
     };
   }
   return {
     signal: "mixed",
-    reason: `${good} pass · ${bad} fail · ${warn} warn of ${decidable} checks` +
+    reason:
+      `${good} pass · ${bad} fail · ${warn} warn of ${decidable} checks` +
       (loss ? " · loss-making" : "") +
-      (decidable < FAVORABLE_MIN_CHECKS ? ` · favorable needs ${FAVORABLE_MIN_CHECKS} checks` : ""),
+      (decidable < FAVORABLE_MIN_CHECKS ? ` · favorable needs ${FAVORABLE_MIN_CHECKS} checks` : "") +
+      unknownSector,
   };
 }
 
@@ -187,7 +204,7 @@ const SIGNAL_BADGES: Record<InvestSignal, { glyph: string; label: string }> = {
   favorable: { glyph: "✓", label: "Favorable" },
   mixed: { glyph: "!", label: "Mixed" },
   unfavorable: { glyph: "✗", label: "Unfavorable" },
-  insufficient: { glyph: "—", label: "Not rated" },
+  not_rated: { glyph: "—", label: "Not rated" },
 };
 
 export function SynthesisBlock({

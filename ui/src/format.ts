@@ -49,7 +49,8 @@ export type VerdictKind = keyof typeof FLAGS;
 /** THE threshold table — grid, drawer and synthesis all read this one
  *  function; a verdict must never exist anywhere else. null = mid-band or
  *  no published cutoff. Growth columns are sign semantics, not verdicts —
- *  they stay in formatCell. */
+ *  they stay in formatCell. src/crible/signal.py repeats those of the invest
+ *  signal for the API: change both, signal-golden.json compares them. */
 export function verdictKind(column: string, value: number): VerdictKind | null {
   switch (column) {
     case "piotroski_f":

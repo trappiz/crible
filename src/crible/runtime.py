@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+import weakref
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -62,9 +63,47 @@ DEFAULT_FIELDS = ("composite_rank", "piotroski_f", "altman_z", "beneish_m", "ret
 # The latest-period table is materialised ONCE per published snapshot (keyed
 # on its path + mtime + size) instead of re-running the row_number() window
 # over the whole parquet on every request — twice (rows + count) before.
-_LATEST_SQL = f"CREATE TABLE snapshot_latest AS {latest_select('read_parquet(?)')}"
+_BASE = "main.snapshot_base"
+_LATEST_SQL = f"CREATE TABLE {_BASE} AS {latest_select('read_parquet(?)')}"
 _latest_lock = threading.Lock()
-_latest_cache: dict[str, tuple[tuple, duckdb.DuckDBPyConnection, dict[str, str]]] = {}
+_latest_cache: dict[str, _Latest] = {}
+
+
+class _Latest:
+    """The latest rows of one snapshot, and the fields derived from them. Those
+    change with the day and the census: each version is a small table and a view
+    in a schema of its own, so that the base table is neither rebuilt nor copied,
+    and a request that has begun keeps the version it began with."""
+
+    def __init__(self, snapshot: Path, stamp: tuple) -> None:
+        self.stamp = stamp
+        self.con = duckdb.connect()
+        self.con.execute(_LATEST_SQL, [snapshot.as_posix()])
+        self.derived_stamp: tuple | None = None
+        self.versions = 0
+        self.schema = ""
+        self.types: dict[str, str] = {}
+        self.readers: dict[str, weakref.WeakSet] = {}  # schema → the cursors on it
+
+    def refresh(self, data_dir: Path) -> None:
+        stamp = derived.stamp(data_dir)
+        if stamp == self.derived_stamp:
+            return
+        self.versions += 1
+        schema = f"derived_{self.versions}"
+        derived.attach(self.con, _BASE, schema, data_dir)
+        self.types = field_types_from_relation(self.con, f"{schema}.snapshot_latest")
+        self.schema, self.derived_stamp = schema, stamp
+        for old in [name for name, cursors in self.readers.items() if not cursors]:
+            self.con.execute(f"DROP SCHEMA {old} CASCADE")
+            del self.readers[old]
+        self.readers[schema] = weakref.WeakSet()
+
+    def cursor(self) -> duckdb.DuckDBPyConnection:
+        cursor = self.con.cursor()
+        cursor.execute(f"SET schema = '{self.schema}'")
+        self.readers[self.schema].add(cursor)
+        return cursor
 
 
 def _latest(snapshot: Path) -> tuple[duckdb.DuckDBPyConnection, dict[str, str]]:
@@ -76,19 +115,15 @@ def _latest(snapshot: Path) -> tuple[duckdb.DuckDBPyConnection, dict[str, str]]:
             "no snapshot yet — run `crible bootstrap --light` for the published one (about 170 MB),"
             " or `crible ingest` then `crible compute` for your own"
         ) from None
-    data_dir = snapshot.parent.parent
-    key, stamp = str(snapshot.resolve()), (stat.st_mtime_ns, stat.st_size, *derived.stamp(data_dir))
+    key, stamp = str(snapshot.resolve()), (stat.st_mtime_ns, stat.st_size)
     with _latest_lock:
         cached = _latest_cache.get(key)
-        if cached is None or cached[0] != stamp:
-            con = duckdb.connect()
-            con.execute(_LATEST_SQL, [snapshot.as_posix()])
-            derived.attach(con, data_dir)
+        if cached is None or cached.stamp != stamp:
             # the previous connection is left to the GC: a request may still
             # hold a cursor on it
-            cached = (stamp, con, field_types_from_relation(con))
-            _latest_cache[key] = cached
-        return cached[1].cursor(), cached[2]
+            cached = _latest_cache[key] = _Latest(snapshot, stamp)
+        cached.refresh(snapshot.parent.parent)
+        return cached.cursor(), cached.types
 
 
 @dataclass
@@ -198,36 +233,63 @@ class Runtime:
             for name, col_type, *_ in described
         ]
 
+    def _read(self, sql: str, params: list | None = None) -> pd.DataFrame:
+        """Read the snapshot file itself, as ``snap``: a screen needs the latest
+        row of every listing in memory, one company does not."""
+        con = duckdb.connect()
+        try:
+            return con.execute(
+                f"WITH snap AS (SELECT * FROM read_parquet(?)) {sql}",
+                [self.snapshot_path().as_posix(), *(params or [])],
+            ).fetchdf()
+        finally:
+            con.close()
+
+    def _stored(self) -> list[str]:
+        """The snapshot's own columns, without the derived ones."""
+        return list(self._read("SELECT * FROM snap LIMIT 0").columns)
+
     def main_figures(self) -> list[str]:
         """What to show of a company when nobody named the fields."""
         if not self.snapshot_path().exists():
             return []
-        con, types = _latest(self.snapshot_path())
-        con.close()
-        return [c for c in COMPANY_FIELDS if c in types]
+        stored = self._stored()
+        return [c for c in COMPANY_FIELDS if c in stored]
 
     def latest(self, symbol: str, fields: Iterable[str]) -> dict:
-        """Those of ``fields`` the latest period of a symbol has a value for."""
-        con, types = _latest(self.snapshot_path())
-        try:
-            columns = store.projection([f for f in fields if f in types], set(types))
-            row = con.execute(f"SELECT {columns} FROM snapshot_latest WHERE symbol = ?", [symbol]).fetchone()
-            names = [column[0] for column in con.description]
-        finally:
-            con.close()
-        return {k: v for k, v in zip(names, row or (), strict=False) if v is not None}
+        """Those of ``fields``, columns of the snapshot, the latest period of a
+        symbol has a value for."""
+        stored = self._stored()
+        columns = store.projection([f for f in fields if f in stored], set(stored))
+        rows = self._read(
+            f"SELECT {columns} FROM snap WHERE symbol = ? ORDER BY period DESC LIMIT 1", [symbol]
+        )
+        return {k: v for k, v in rows.iloc[0].items() if not pd.isna(v)} if len(rows) else {}
+
+    def _periods(self, symbol: str, fields: list[str] | None) -> list[dict]:
+        """The periods of a symbol, newest first, with every field or those asked
+        for (refused when there is no such field) and who the company is."""
+        stored = self._stored()
+        columns, asked = "*", fields or []
+        if fields is not None:
+            needed = [*asked, *IDENTITY, "region", *derived.INPUTS]
+            columns = store.projection([c for c in needed if c in stored], set(stored))
+        history = self._read(f"SELECT {columns} FROM snap WHERE symbol = ? ORDER BY period DESC", [symbol])
+        periods = json.loads(history.to_json(orient="records"))
+        if fields is None or not set(asked) <= set(stored):
+            # what they say is of the day, not of a period: the latest row has them
+            more = derived.derive(history.head(1), self.data_dir)
+            more = more[["symbol", *(c for c in more.columns if c not in stored)]]
+            store.projection(asked, {*stored, *more.columns})
+            if periods:
+                periods[0] |= json.loads(more.to_json(orient="records"))[0]
+        return periods
 
     def company(self, symbol: str, fields: list[str] | None = None) -> dict | None:
         """Profile (universe) + full period history (snapshot) for one symbol,
         with every field or those asked for."""
-        columns, asked = "*", None
-        if fields is not None and self.snapshot_path().exists():
-            con, types = _latest(self.snapshot_path())
-            con.close()
-            asked = [c for c in dict.fromkeys(["symbol", "period", *fields]) if c in types or c in fields]
-            identity = [c for c in (*IDENTITY, "region") if c in types]  # for a profile without a universe
-            stored = [c for c in asked if c not in derived.DERIVED_FIELDS]
-            columns = store.projection([*stored, *identity], set(types))
+        asked = None if fields is None else list(dict.fromkeys(["symbol", "period", *fields]))
+        periods = self._periods(symbol, asked) if self.snapshot_path().exists() else []
         profile: dict | None = None
         if self.universe_path().exists():
             con = duckdb.connect()
@@ -240,28 +302,12 @@ class Runtime:
                 con.close()
             if len(rows):
                 profile = rows.iloc[0].to_dict()
-
-        periods: list[dict] = []
-        if self.snapshot_path().exists():
-            con = duckdb.connect()
-            try:
-                history = con.execute(
-                    f"SELECT {columns} FROM read_parquet(?) WHERE symbol = ? ORDER BY period DESC",
-                    [self.snapshot_path().as_posix(), symbol],
-                ).fetchdf()
-            finally:
-                con.close()
-            periods = json.loads(history.to_json(orient="records"))
-            if periods:  # they are of today, so of the latest period only
-                wanted = [f for f in derived.DERIVED_FIELDS if asked is None or f in asked]
-                periods[0] |= self.latest(symbol, wanted)
-            if profile is None and periods:
-                profile = {k: periods[0].get(k) for k in ("symbol", "name", "country", "region", "sector")}
-
-        if asked is not None:
-            periods = [{k: row.get(k) for k in asked} for row in periods]
+        if profile is None and periods:
+            profile = {k: periods[0].get(k) for k in ("symbol", "name", "country", "region", "sector")}
         if profile is None:
             return None
+        if asked is not None:
+            periods = [{k: row.get(k) for k in asked} for row in periods]
         clean_profile = {k: (None if pd.isna(v) else v) for k, v in profile.items()}
         return {"profile": clean_profile, "periods": periods}
 

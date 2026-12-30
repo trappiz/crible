@@ -1,9 +1,10 @@
 """Insider trades and short positions of Swedish companies, from the public
 registers of Finansinspektionen. Keyless, Sweden only, off until it is asked
-for (``crible fetch-fi``).
+for (``crible fetch-fi``), and to be fetched again on a schedule.
 
-What is kept is one row per ISIN with three totals. The names of the people who
-traded are in the register; they are counted and never written.
+What is kept is one row per ISIN with three totals and the day of the fetch. The
+names of the people who traded are in the register; they are counted and never
+written.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ import logging
 import os
 import re
 import time
+from collections import Counter
 from collections.abc import Callable
 from datetime import date, timedelta
 from pathlib import Path
@@ -26,11 +28,15 @@ log = logging.getLogger("crible.fi")
 INSIDER_URL = "https://marknadssok.fi.se/Publiceringsklient/sv-SE/Search/Search"
 SHORTS_URL = "https://www.fi.se/sv/vara-register/fis-marknadsregister/blankning/register/"
 WINDOW_DAYS = 90
+# totals fetched longer ago than this are not those of the last 90 days any more
+MAX_AGE_DAYS = 7
 # an export stops at this many rows, the oldest left out, and does not say so
 EXPORT_CAP = 1000
 PAUSE_S = 1.0
 ATTEMPTS = 3
 FI_COLUMNS = ("insider_net_eur_90d", "insider_buyers_90d", "short_interest")
+# not one of the stores a bootstrap replaces: it stays when the dataset changes
+REGISTER_FILE = "registers/finansinspektionen.parquet"
 _SIGN = {"Förvärv": 1, "Avyttring": -1}
 
 
@@ -39,16 +45,18 @@ class RegisterError(RuntimeError):
 
 
 def register_path(data_dir: Path | str) -> Path:
-    # not one of the stores a bootstrap replaces: it stays when the dataset changes
-    return Path(data_dir) / "registers" / "finansinspektionen.parquet"
+    return Path(data_dir) / REGISTER_FILE
 
 
-def load_register(data_dir: Path | str) -> pd.DataFrame:
+def load_register(data_dir: Path | str, today: date | None = None) -> pd.DataFrame:
+    """The table of the last fetch, empty when there is none or it is too old."""
+    columns = ["isin", *FI_COLUMNS, "fetched"]
     try:
-        table = pd.read_parquet(register_path(data_dir))
+        table = pd.read_parquet(register_path(data_dir), columns=columns)
     except (OSError, ValueError):
-        return pd.DataFrame(columns=["isin", *FI_COLUMNS])
-    return table if {"isin", *FI_COLUMNS} <= set(table.columns) else table.iloc[0:0]
+        return pd.DataFrame(columns=columns)
+    oldest = (today or date.today()) - timedelta(days=MAX_AGE_DAYS)
+    return table[table["fetched"] >= oldest.isoformat()]
 
 
 def _number(text: str | None) -> float:
@@ -66,8 +74,9 @@ def parse_insider(body: bytes) -> list[dict]:
     return rows
 
 
-def parse_shorts(page: str) -> dict[str, float]:
-    """LEI → the sum of the short positions, as a fraction of the shares."""
+def parse_shorts(page: str) -> dict[str, tuple[str, float]]:
+    """LEI → the issuer's name and the sum of the net short positions above
+    0.1% of the capital, as a fraction of it."""
     out = {}
     for row in re.findall(r"<tr.*?</tr>", page, re.S):
         cells = [
@@ -77,7 +86,7 @@ def parse_shorts(page: str) -> dict[str, float]:
         if len(cells) == 4 and re.fullmatch(r"[A-Z0-9]{20}", cells[1]):
             percent = _number(cells[3])
             if percent == percent:
-                out[cells[1]] = percent / 100
+                out[cells[1]] = (cells[0], percent / 100)
     if not out:
         raise RegisterError("no short position found on the register's page: it may have changed")
     return out
@@ -124,66 +133,113 @@ def fetch_insider(http, start: date, end: date, sleep: Callable[[float], None] =
     )
 
 
-def _known_isins(data_dir: Path | str) -> dict[str, set[str]]:
-    """LEI → Swedish ISINs, from the GLEIF file when this machine has it. The
-    insider register only knows the ISINs of those who traded: without this, a
-    company that is sold short and has no insider trade is left out."""
-    from crible.providers.gleif import load_isin_lei_map
+def _known_leis(data_dir: Path | str) -> dict[str, str]:
+    """Swedish ISIN → LEI, from the GLEIF file when this machine has it. The
+    insider register only knows the ISINs in its notifications: without this, a
+    company that is sold short and has none is left out."""
+    from crible.providers.gleif import load_mapping
 
-    path = Path(data_dir) / "mirror" / "gleif" / "isin-lei.zip"
-    out: dict[str, set[str]] = {}
-    if path.exists():
-        for isin, lei in load_isin_lei_map(path, frozenset({"SE"})).items():
-            out.setdefault(lei, set()).add(isin)
-    return out
+    mapping, _, outage = load_mapping(data_dir, frozenset({"SE"}))
+    if outage:
+        log.warning("register: %s", outage)
+    return mapping or {}
+
+
+def _issuer_name(name: str | None) -> str:
+    """A name to compare: Aktiebolaget Volvo (publ) and Volvo AB are the same."""
+    from crible.ingest.enrich.backfill import normalize_company_name
+
+    words = normalize_company_name(re.sub(r"\bpubl\b|\.", "", name or "", flags=re.I)).split()
+    return " ".join(w for w in words if w not in ("AB", "AKTIEBOLAG", "AKTIEBOLAGET"))
+
+
+def _issuers(
+    filed: list[tuple[str, str, str]], shorts: dict[str, tuple[str, float]], known: dict[str, str]
+) -> tuple[dict[str, tuple], Callable[[str, str], tuple]]:
+    """The issuer of each ISIN, and that of a (LEI, name) pair, from the (ISIN,
+    LEI, name) of the notifications. Some are filed under the LEI of another
+    company, so a LEI counts alone only when GLEIF gives it for the ISIN.
+    Otherwise the name has to agree too, with that of the short register or with
+    that of the company's other shares."""
+    pairs = Counter((lei, name) for _, lei, name in filed if lei and name)
+    sure = {(lei, _issuer_name(name)) for lei, (name, _) in shorts.items()}
+    sure |= {(lei, name) for isin, lei, name in filed if lei and known.get(isin) == lei}
+
+    def issuer(lei: str, name: str) -> tuple:
+        return (lei,) if (lei, name) in sure else (lei, name)
+
+    names: dict[str, Counter] = {}
+    leis: dict[str, set[str]] = {}
+    for isin, lei, name in filed:
+        if isin and isin not in known:
+            names.setdefault(isin, Counter())[name] += 1
+            leis.setdefault(isin, set()).add(lei)
+    out: dict[str, tuple] = {isin: (lei,) for isin, lei in known.items()}
+    for isin, found in names.items():
+        (name, most), *others = found.most_common(2)
+        candidates = [(lei, name) for lei in leis[isin] if (lei, name) in pairs]
+        if not candidates or (others and others[0][1] == most):
+            out[isin] = ("isin", isin)  # nothing to tell whose it is: its trades are its own
+            continue
+        only = next(iter(leis[isin])) if len(leis[isin]) == 1 else ""
+        first = name.split(" ")[0]
+        if first and any((only, n) in sure and n.split(" ")[0] == first for n in found):
+            out[isin] = (only,)  # one LEI all along and much the same name: a former one
+            continue
+        out[isin] = issuer(*max(candidates, key=lambda pair: (pair in sure, pairs[pair], pair)))
+    return out, issuer
 
 
 def summarise(
     rows: list[dict],
-    shorts: dict[str, float],
+    shorts: dict[str, tuple[str, float]],
     rates: dict[str, float],
-    known: dict[str, set[str]] | None = None,
+    known: dict[str, str] | None = None,
 ) -> pd.DataFrame:
-    """One row per ISIN. Shares bought and sold only: an allotment, a gift or a
-    pledge says nothing of what an insider thinks of the price. A notification
-    that was revised or withdrawn is left out, and so is a share programme."""
+    """One row per ISIN, its trades and those of its issuer's other shares.
+    Shares bought and sold only: an allotment, a gift or a pledge says nothing of
+    what an insider thinks of the price, nor does a trade at no price. A
+    notification that was revised or withdrawn is left out, and so is a share
+    programme."""
     rates = {"EUR": 1.0, **rates}
-    isins = {lei: set(found) for lei, found in (known or {}).items() if lei in shorts}
-    net: dict[str, float] = {}
-    buyers: dict[str, set[str]] = {}
-    for row in rows:
-        lei, isin = (row.get("LEI-kod") or "").strip(), (row.get("ISIN") or "").strip()
-        if not lei:
-            continue
-        if isin and row.get("Instrumenttyp") == "Aktie":
-            isins.setdefault(lei, set()).add(isin)
+    rows = [r for r in rows if r.get("Status") == "Aktuell" and r.get("Instrumenttyp") == "Aktie"]
+    filed = [
+        ((r.get("ISIN") or "").strip(), (r.get("LEI-kod") or "").strip(), _issuer_name(r.get("Emittent")))
+        for r in rows
+    ]
+    issuers, issuer = _issuers(filed, shorts, known or {})
+    net: dict[tuple, float] = {}
+    buyers: dict[tuple, set[str]] = {}
+    for row, (isin, lei, name) in zip(rows, filed, strict=True):
         sign = _SIGN.get(row.get("Karaktär") or "")
         if (
             sign is None
-            or row.get("Status") != "Aktuell"
-            or row.get("Instrumenttyp") != "Aktie"
             or row.get("Volymsenhet") != "Antal"
             or row.get("Är kopplad till aktieprogram") == "Ja"
         ):
             continue
         rate = rates.get(row.get("Valuta") or "")
         value = _number(row.get("Volym")) * _number(row.get("Pris"))
-        if not rate or value != value:
+        if not rate or not value > 0:
             continue
-        net[lei] = net.get(lei, 0.0) + sign * value / rate
+        whose = issuers[isin] if isin else issuer(lei, name)
+        net[whose] = net.get(whose, 0.0) + sign * value / rate
         if sign > 0:
-            buyers.setdefault(lei, set()).add(row.get("Person i ledande ställning") or "")
-    table = [
-        {
-            "isin": isin,
-            "insider_net_eur_90d": net.get(lei),
-            "insider_buyers_90d": float(len(buyers.get(lei, ()))) if lei in net else None,
-            "short_interest": shorts.get(lei),
-        }
-        for lei, found in isins.items()
-        for isin in found
-    ]
-    return pd.DataFrame(table, columns=["isin", *FI_COLUMNS]).drop_duplicates("isin")
+            buyers.setdefault(whose, set()).add(row.get("Person i ledande ställning") or "")
+    table = []
+    for isin, whose in sorted(issuers.items()):
+        short = shorts.get(whose[0]) if len(whose) == 1 else None
+        if whose in net or short:
+            table.append(
+                {
+                    "isin": isin,
+                    # rounded: purchases and sales that cancel out make 0, not 1e-11
+                    "insider_net_eur_90d": round(net[whose], 2) + 0.0 if whose in net else None,
+                    "insider_buyers_90d": float(len(buyers.get(whose, ()))) if whose in net else None,
+                    "short_interest": short[1] if short else None,
+                }
+            )
+    return pd.DataFrame(table, columns=["isin", *FI_COLUMNS]).astype(dict.fromkeys(FI_COLUMNS, float))
 
 
 def fetch_register(
@@ -194,7 +250,7 @@ def fetch_register(
 ) -> pd.DataFrame:
     """Fetch both registers and put the totals in place. Whatever fails, the
     previous file stays: half a window would read as insiders who stopped."""
-    from crible.providers.fx import fetch_rates, load_rates
+    from crible.universe_caps import _load_or_fetch_rates
 
     owned = http is None
     if owned:
@@ -209,7 +265,7 @@ def fetch_register(
         )
     today = today or date.today()
     try:
-        rates = load_rates(data_dir) or fetch_rates(data_dir)
+        rates = _load_or_fetch_rates(data_dir)
         if "SEK" not in rates:
             raise RegisterError("no exchange rate for the krona")
         rows: list[dict] = []
@@ -219,7 +275,7 @@ def fetch_register(
             rows += fetch_insider(http, start, end, sleep)
             start = end + timedelta(days=1)
         page = _get(http, SHORTS_URL, sleep)
-        table = summarise(rows, parse_shorts(page.text), rates, _known_isins(data_dir))
+        table = summarise(rows, parse_shorts(page.text), rates, _known_leis(data_dir))
     except RegisterError:
         raise
     except Exception as exc:  # noqa: BLE001 — network and format failures surface as one error
@@ -228,7 +284,8 @@ def fetch_register(
         if owned:
             http.close()
     if table.empty:
-        raise RegisterError("the insider register came back empty")
+        raise RegisterError("nothing in the registers could be matched to an ISIN")
+    table["fetched"] = today.isoformat()
     target = register_path(data_dir)
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_suffix(".tmp")

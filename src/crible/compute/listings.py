@@ -144,9 +144,12 @@ def _flag(listings: pd.DataFrame, column: str) -> pd.Series:
 
 
 def turnover(data_dir: Path | str) -> pd.Series:
-    """symbol → a day's turnover in euros (cap census, on its 30-day average volume), empty without it.
-    London, Johannesburg and Tel Aviv are quoted there in the hundredth of their
-    currency, which has no rate of its own."""
+    """symbol → a day's turnover in euros (cap census), empty without it. The
+    volume is the 30-day average, or that of the day for a line that has none
+    yet (ingest/tradingview.py). Two rows can be of one symbol, on two venues:
+    the largest counts. London, Johannesburg and Tel Aviv are quoted there in the
+    hundredth of their currency, which has no rate of its own; a currency without
+    a rate (CLP, ARS) leaves it empty."""
     from crible.providers.fx import MINOR_UNITS, load_rates
 
     try:
@@ -157,8 +160,8 @@ def turnover(data_dir: Path | str) -> pd.Series:
         return pd.Series(dtype=float)
     rates = {"EUR": 1.0, **(load_rates(data_dir) or {})}
     rates |= {unit: rates[major] * per for unit, (major, per) in MINOR_UNITS.items() if major in rates}
-    census = census.dropna(subset=["symbol"]).drop_duplicates("symbol").set_index("symbol")
-    return census["volume"] * census["close"] / census["currency"].map(rates)
+    traded = census["volume"] * census["close"] / census["currency"].map(rates)
+    return traded.groupby(census["symbol"]).max()
 
 
 def _latest(rows: pd.DataFrame) -> pd.DataFrame:

@@ -111,7 +111,8 @@ crible --data-dir ~/.crible-data stats --symbol MC.PA roic gross_margin   # wher
 median, p75, p90, max) and, with `--symbol`, that symbol's value and percentile. The group
 is `--query` (a DSL filter) when given, else the symbol's region×sector (at least 5 rows,
 else the whole universe, the percentile ranks' own rule). The API serves it at
-`GET /api/stats?fields=roic,gross_margin&symbol=MC.PA`.
+`GET /api/stats?fields=roic,gross_margin&symbol=MC.PA` (`&listings=main` counts each company
+once, not once per exchange); the self-hosted company drawer shows it under "Among its peers".
 
 `bootstrap --light` is enough for every screen. `crible bootstrap`, without it, brings the complete
 dataset (2 GB, 4.5 GB on disk): the statements behind the snapshot and the price series, to
@@ -211,10 +212,20 @@ straight onto a Synology NAS, Unraid, or any Docker host:
   on several exchanges has one row per listing; `--listings main` keeps
   [its main one](docs/INDICATORS.md#main-listing), which is what the SPA shows until
   « All listings » is ticked (`"listings": "main"` in the API, which also defaults to all).
+  `crible alert swedish-value "piotroski_f >= 7 AND country = 'SE'" --url https://ntfy.sh/your-topic`
+  tells which companies are new in a screen, and which left it, since its last run: put it on a
+  cron after the refresh. It posts plain text (`CRIBLE_ALERT_URL` does the same as `--url`), so a chat
+  webhook that wants JSON refuses it. Every run is remembered, without a URL too: `--dry-run`
+  shows the message and leaves the change to the scheduled run. It follows main listings unless
+  you pass `--listings all`; one that moves to another exchange is recognised by the company's
+  name: a rename at the same time shows as one new and one gone, and one company that replaces
+  another of the same name goes unseen. The state is in `alerts/` in the data directory:
+  `bootstrap --force` keeps it, `crible clean` deletes it with the rest.
 - **HTTP API** — FastAPI; the SPA is served from the same origin in production.
 - **SPA** — React/Vite dense grid, a query builder over every snapshot column (typed
   operators, AND/OR groups) that composes the same DSL, company drawer with score
-  breakdowns + provenance, theme toggle.
+  breakdowns + provenance, up to four companies side by side (`#/compare/VOLV-B.ST,SAP.DE`),
+  theme toggle.
 
 ## Data & scores (all keyless)
 
@@ -297,7 +308,11 @@ product, running on the published dataset.
   a folder of yours, synced by Google Drive or iCloud for example, and shared between devices.
   [localkeep](https://github.com/maxgfr/localkeep) encrypts them on the device first. Where
   two devices changed the same thing in a preset, one version shows and the panel holds the other.
-  Recent filters, the theme and the company panel's settings stay on each device.
+  Recent filters, the watchlist, the theme and the company panel's settings stay on each device.
+- **Watchlist** (self-hosted too): star a company in the grid or in its panel, and note why you follow
+  it. « Watchlist (n) » runs the starred companies as an ordinary screen, `symbol IN ('AI.PA','SAP.DE')`,
+  so sorting, columns, export and links work on it. The list stays in the browser and moves to another
+  one as a JSON file. Your notes are in that file, never in a query or a link.
 - **Last-good guarantee**: a refresh that fails or covers too few symbols never publishes —
   the site keeps the previous dataset, and its Status view shows data freshness honestly.
 

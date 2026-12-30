@@ -152,62 +152,19 @@ def screen(
         typer.echo(f"({len(rows)} of {total} matching rows)" if limit else f"{total} matching rows")
 
 
-@app.command()
-def alert(
-    name: str = typer.Argument(..., help="What to call it, e.g. swedish-value"),
-    query: str = typer.Argument(None, help="Filter DSL, as in `crible screen`"),
-    preset: str = typer.Option(None, "--preset", help="Watch a named preset instead of a query"),
-    listings: str = typer.Option("main", "--listings", help="main (one row per company) | all"),
-    url: str = typer.Option(
-        None,
-        "--url",
-        envvar="CRIBLE_ALERT_URL",
-        help="Also POST the message there as plain text (ntfy, a webhook), when something changed",
-    ),
-) -> None:
-    """Tell which companies are new in a screen, and which left it, since the last run."""
-    from crible import alerts, config
-
-    main_only = _main_only(listings)
-    dsl = _resolve_query(query, preset)
-    if not dsl:
-        _fail("an alert needs a query or a --preset")
-    try:
-        rows, total = Runtime.from_env().screen(
-            dsl, sort="symbol", limit=store.EXPORT_LIMIT, main_only=main_only, columns=["symbol", "name"]
-        )
-        if total > len(rows):
-            _fail(f"{total} companies match: narrow the query, an alert follows {len(rows)} at most")
-        names = rows["name"] if "name" in rows else rows["symbol"]
-        matching = {
-            s: str(n) if isinstance(n, str) else s for s, n in zip(rows["symbol"], names, strict=True)
-        }
-        change = alerts.compare(config.data_dir(), name, dsl, matching)
-    except SnapshotMissingError as exc:
-        _fail(str(exc))
-    except DslError as exc:
-        _fail(f"invalid query: {exc}")
-    except ValueError as exc:
-        _fail(str(exc))
-    typer.echo(change.message())
-    if url and change.changed:
-        try:
-            alerts.send(url, change.message())
-        except Exception as exc:  # noqa: BLE001 — not remembered: the next run tells it again
-            _fail(f"the alert could not be sent ({type(exc).__name__})")
-    alerts.remember(config.data_dir(), name, dsl, matching)
-
-
 @app.command("fetch-fi")
 def fetch_fi(
     gleif: bool = typer.Option(
         False,
         "--gleif",
         help="Also download the ISIN→LEI file (about 200 MB, weekly at most): without it, short positions"
-        " are only known for companies whose insiders traded in the last 90 days",
+        " are only known for companies in the insider register of the last 90 days",
     ),
 ) -> None:
-    """Fetch insider trades and short positions of Swedish companies (Finansinspektionen)."""
+    """Fetch insider trades and short positions of Swedish companies (Finansinspektionen).
+
+    To be scheduled, once a day for instance: figures fetched more than 7 days ago are left out.
+    """
     from crible import config
     from crible.finansinspektionen import fetch_register
 
@@ -223,6 +180,66 @@ def fetch_fi(
         f"{len(table)} ISINs: {int(table['insider_net_eur_90d'].notna().sum())} with insider trades,"
         f" {int(table['short_interest'].notna().sum())} with short positions"
     )
+
+
+@app.command()
+def alert(
+    name: str = typer.Argument(..., help="What to call it, e.g. swedish-value"),
+    query: str = typer.Argument(None, help="Filter DSL, as in `crible screen`"),
+    preset: str = typer.Option(None, "--preset", help="Watch a named preset instead of a query"),
+    listings: str = typer.Option("main", "--listings", help="main (one row per company) | all"),
+    url: str = typer.Option(
+        None,
+        "--url",
+        envvar="CRIBLE_ALERT_URL",
+        help="Also POST the message there on the first run and when something changed: ntfy,"
+        " or an endpoint that takes a plain-text body",
+    ),
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="Only show the message: send nothing, and leave the change to the next run"
+    ),
+) -> None:
+    """Tell which companies are new in a screen, and which left it, since the last run.
+
+    Every run is remembered, with or without --url: use --dry-run to look at an
+    alert that a scheduled run sends."""
+    from crible import alerts, config
+
+    main_only = _main_only(listings)
+    dsl = _resolve_query(query, preset)
+    if not dsl.strip():
+        _fail("an alert needs a query or a --preset")
+    try:
+        rows, total = Runtime.from_env().screen(
+            dsl, sort="symbol", limit=store.EXPORT_LIMIT, main_only=main_only, columns=["symbol", "name"]
+        )
+        if total > len(rows):
+            _fail(f"{total} rows match: narrow the query, an alert follows {len(rows)} at most")
+        matching = {
+            s: n if isinstance(n, str) else s for s, n in zip(rows["symbol"], rows["name"], strict=True)
+        }
+        change = alerts.compare(config.data_dir(), name, dsl, matching, main_only)
+    except SnapshotMissingError as exc:
+        _fail(str(exc))
+    except DslError as exc:
+        _fail(f"invalid query: {exc}")
+    except (ValueError, OSError) as exc:
+        _fail(str(exc))
+    typer.echo(change.message())
+    if dry_run:
+        return
+    try:
+        with alerts.remembering(config.data_dir(), name, dsl, matching, main_only):
+            if url and change.changed:
+                try:
+                    alerts.send(url, change.message())
+                except Exception as exc:  # noqa: BLE001 — not remembered: the next run tells it again
+                    # never the URL, whose topic may be a secret
+                    status = getattr(getattr(exc, "response", None), "status_code", None)
+                    answer = f", HTTP {status}" if status else ""
+                    _fail(f"the alert could not be sent ({type(exc).__name__}{answer})")
+    except OSError as exc:
+        _fail(f"the alert could not be remembered — {exc}")
 
 
 @app.command()

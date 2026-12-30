@@ -336,6 +336,16 @@ def test_the_australian_isin_of_a_foreign_company_is_not_its_home(tmp_path) -> N
     assert _mains(tmp_path, {**sydney, "country": "AU"}, {**london, "country": "AU"}) == ["ACM.AX"]
 
 
+def test_the_largest_of_two_census_rows_counts(tmp_path) -> None:
+    """Mexico's two exchanges are one symbol: the first row can be the small one."""
+    (tmp_path / "caps").mkdir()
+    pd.DataFrame(
+        [("ACME.MX", 10.0, 1.0, "EUR"), ("ACME.MX", 10.0, 1000.0, "EUR"), ("ACME.MX", 10.0, None, "EUR")],
+        columns=["symbol", "close", "volume", "currency"],
+    ).to_parquet(tmp_path / "caps" / "tradingview.parquet")
+    assert listings.turnover(tmp_path).to_dict() == {"ACME.MX": 10_000.0}
+
+
 def test_london_trades_in_pence(tmp_path) -> None:
     """The census quotes London in GBX, which has no rate: every line there
     counted as one that does not trade, and Glencore's was Sydney."""

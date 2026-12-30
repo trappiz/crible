@@ -14,15 +14,22 @@ import {
 import { company, requestFetch, STATIC_MODE, type CompanyDetail } from "../data";
 import { fieldLabel } from "../data/field-catalog";
 import { formatCell, formatNumber } from "../format";
+import { CompareToggle } from "./CompareToggle";
+import { ImpliedGrowth } from "./ImpliedGrowth";
 import { LiveQuote } from "./LiveQuote";
+import { PeerContext } from "./PeerContext";
 import { PeriodRow, PeriodTable, sparsePeriodFlags, STATEMENT_FIELDS } from "./PeriodTable";
 import { PriceChart } from "./PriceChart";
-import { SynthesisBlock } from "./SynthesisBlock";
+import { distressModelsApply, SynthesisBlock } from "./SynthesisBlock";
 import { TrendCharts } from "./TrendCharts";
+import { WatchNote } from "./WatchStar";
 
 interface Props {
   symbol: string;
   onClose: () => void;
+  /** the comparison tray, and what changes it */
+  tray?: string[];
+  onTray?: (symbols: string[]) => void;
 }
 
 const PIOTROSKI = [
@@ -69,7 +76,7 @@ const RANK_PILLARS: [string, string, string[]][] = [
 ];
 // each headline score unfolds into its component rows (· prefix strips the
 // score's own column prefix, e.g. piotroski_roa_positive → · roa_positive)
-const SCORES: [string, string, string[]][] = [
+export const SCORES: [string, string, string[]][] = [
   ["Piotroski F", "piotroski_f", PIOTROSKI],
   ["Altman Z", "altman_z", ALTMAN],
   ["Altman Z″ (non-manufacturers)", "altman_z_double_prime", []],
@@ -80,11 +87,12 @@ const SCORES: [string, string, string[]][] = [
   ["Dechow F", "dechow_f", DECHOW],
   ["Mohanram G (6/8)", "mohanram_g", MOHANRAM],
 ];
-// earnings backed by cash — the cash-quality preset's inputs + quality checks
-// of today, not of a period: the API adds them when it reads the snapshot
+// of the last census and price, not of a period: the API adds them when it
+// reads the snapshot
 const TRADING_FIELDS = [
   "avg_turnover_eur", "price_age_days", "insider_net_eur_90d", "insider_buyers_90d", "short_interest",
 ];
+// earnings backed by cash — the cash-quality preset's inputs + quality checks
 const CASH_QUALITY = [
   "ebitda_margin", "fcf_margin", "fcf_conversion", "income_quality_ratio",
   "sloan_accruals", "rule_of_40", "capex_coverage_ratio", "dividend_coverage",
@@ -92,7 +100,7 @@ const CASH_QUALITY = [
   "croic", "cash_runway_years", "net_operating_assets",
 ];
 // the classic ratio families, grouped the way an analyst scans them
-const KEY_RATIOS: [string, string[]][] = [
+export const KEY_RATIOS: [string, string[]][] = [
   ["Valuation", [
     "market_cap", "price_to_earnings_ratio", "peg_ratio", "price_to_book_ratio",
     "ev_to_ebitda_ratio", "ev_to_sales_ratio", "earnings_yield", "free_cash_flow_yield",
@@ -114,7 +122,7 @@ const KEY_RATIOS: [string, string[]][] = [
   ]],
 ];
 // year-over-year trajectory (signed + colored; debt growth reads inverted)
-const GROWTH_FIELDS = [
+export const GROWTH_FIELDS = [
   "revenue_growth", "net_income_growth", "operating_cashflow_growth",
   "free_cash_flow_growth", "total_debt_growth",
   "revenue_cagr_3y", "net_income_cagr_3y",
@@ -233,10 +241,19 @@ function priceAsof(detail: CompanyDetail): string | null {
   return typeof raw === "string" && raw ? raw : null;
 }
 
+// the figure without a verdict, where the model was not made for the sector
+export function hasNoVerdict(latest: Record<string, unknown>, column: string): boolean {
+  return (
+    !distressModelsApply(latest) &&
+    ["altman_z", "altman_z_double_prime", "zmijewski_score", "ohlson_o"].includes(column)
+  );
+}
+
 // a value with its verdict color + glyph (shared thresholds with the grid);
 // booleans keep the plain ✓/✗ path
-function Val({ column, value }: { column: string; value: unknown }) {
+export function Val({ column, value, plain }: { column: string; value: unknown; plain?: boolean }) {
   if (typeof value === "boolean") return <>{value ? "✓" : "✗"}</>;
+  if (plain) return <>{formatCell(column, value).text}</>;
   const { text, className, flag } = formatCell(column, value);
   return (
     <span className={className || undefined}>
@@ -246,7 +263,7 @@ function Val({ column, value }: { column: string; value: unknown }) {
   );
 }
 
-export function CompanyDrawer({ symbol, onClose }: Props) {
+export function CompanyDrawer({ symbol, onClose, tray = [], onTray }: Props) {
   const [detail, setDetail] = useState<CompanyDetail | null | "loading">("loading");
   const [prefs, setPrefs] = useState<DrawerPrefs>(() => loadDrawerPrefs());
   const [dragging, setDragging] = useState(false);
@@ -447,6 +464,7 @@ export function CompanyDrawer({ symbol, onClose }: Props) {
       {detail === null && loadError === null && (
         <p className="meta">{symbol}: not in the universe.</p>
       )}
+      {detail === null && <WatchNote key={symbol} symbol={symbol} known={false} />}
       {detail && detail !== "loading" && (
         <>
           <h2>
@@ -454,6 +472,8 @@ export function CompanyDrawer({ symbol, onClose }: Props) {
             <span className="badge">{String(detail.profile.country ?? "?")}</span>
             <span className="badge">{String(detail.profile.sector ?? "?")}</span>
           </h2>
+          <WatchNote key={symbol} symbol={symbol} known />
+          {onTray && <CompareToggle symbol={symbol} tray={tray} onTray={onTray} />}
           <LiveQuote symbol={symbol} asof={priceAsof(detail)} />
           {detail.periods.length === 0 ? (
             <div className="teach">
@@ -523,6 +543,7 @@ function DrawerSections({ symbol, detail }: { symbol: string; detail: CompanyDet
   const money = (label: string) => (currency ? `${label} (${currency})` : label);
   const latestOnly = [latest];
   const trading = TRADING_FIELDS.filter((field) => typeof latest[field] === "number");
+  const unjudged = (column: string) => hasNoVerdict(latest, column);
   const latestLabels = [`latest — ${String(latest.period)}`];
 
   return (
@@ -531,7 +552,7 @@ function DrawerSections({ symbol, detail }: { symbol: string; detail: CompanyDet
               {trading.length > 0 && (
                 <>
                   <h3 id="drawer-trading" tabIndex={-1}>Trading</h3>
-                  <PeriodTable periods={latestOnly} labels={["today"]}>
+                  <PeriodTable periods={latestOnly} labels={["latest"]}>
                     {trading.map((field) => (
                       <PeriodRow
                         key={field}
@@ -543,6 +564,7 @@ function DrawerSections({ symbol, detail }: { symbol: string; detail: CompanyDet
                   </PeriodTable>
                 </>
               )}
+              <PeerContext symbol={symbol} priceAsof={priceAsof(detail)} />
               <h3 id="drawer-statements" tabIndex={-1}>Statements</h3>
               <PeriodTable periods={periods} sparse={sparse}>
                 {STATEMENT_FIELDS.map((field) => (
@@ -607,6 +629,7 @@ function DrawerSections({ symbol, detail }: { symbol: string; detail: CompanyDet
                   />
                 ))}
               </PeriodTable>
+              <ImpliedGrowth latest={latest} profile={detail.profile} />
               <h3 id="drawer-momentum" tabIndex={-1}>Momentum</h3>
               <PeriodTable periods={latestOnly} labels={latestLabels}>
                 {MOMENTUM_FIELDS.map((field) => (
@@ -645,7 +668,7 @@ function DrawerSections({ symbol, detail }: { symbol: string; detail: CompanyDet
                       label={label}
                       periods={periods}
                       sparse={sparse}
-                      cell={(p) => <Val column={column} value={p[column]} />}
+                      cell={(p) => <Val column={column} value={p[column]} plain={unjudged(column)} />}
                     />
                     {components.map((component) => (
                       <PeriodRow
@@ -683,7 +706,7 @@ function DrawerSections({ symbol, detail }: { symbol: string; detail: CompanyDet
                               labelClass="meta"
                               label={`· ${component}`}
                               periods={latestOnly}
-                              cell={(p) => <Val column={component} value={p[component]} />}
+                              cell={(p) => <Val column={component} value={p[component]} plain={unjudged(component)} />}
                             />
                           ))}
                         </Fragment>

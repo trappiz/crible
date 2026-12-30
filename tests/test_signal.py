@@ -19,5 +19,10 @@ def test_the_golden_cases_shared_with_the_interface() -> None:
     assert found == {c["name"]: c["signal"] for c in cases}
 
 
+def test_an_infinite_value_is_a_missing_one() -> None:
+    rows = pd.DataFrame([{**GOLDEN["base"], "altman_z": sign * float("inf")} for sign in (1, -1)])
+    assert list(invest_signal(rows)) == ["mixed"] * 2  # 7 of 12: neither a pass nor a fail
+
+
 def test_a_snapshot_without_the_columns_is_not_rated() -> None:
-    assert list(invest_signal(pd.DataFrame({"symbol": ["A", "B"]}))) == ["insufficient"] * 2
+    assert list(invest_signal(pd.DataFrame({"symbol": ["A", "B"]}))) == ["not_rated"] * 2

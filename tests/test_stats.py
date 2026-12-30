@@ -74,3 +74,33 @@ def test_api_stats(runtime) -> None:
     assert ok.status_code == 200 and ok.json()["fields"]["roe"]["percentile"] == 10.0
     assert client.get("/api/stats", params={"fields": "roee"}).status_code == 422
     assert client.get("/api/stats", params={"fields": "roe", "symbol": "NOPE"}).status_code == 404
+
+
+def test_api_stats_counts_each_company_once(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("CRIBLE_DATA_DIR", str(tmp_path))
+    # one company on four exchanges weighs four times in a median of listings
+    rows = {
+        "symbol": ["A", "A.F", "A.DE", "A.MI", "B", "C", "D", "E"],
+        "period": ["2025"] * 8,
+        "region": ["europe"] * 8,
+        "sector": ["tech"] * 8,
+        "roe": [0.9, 0.9, 0.9, 0.9, 0.1, 0.2, 0.3, 0.4],
+        "main_listing": [True, False, False, False, True, True, True, True],
+    }
+    publish_snapshot(pd.DataFrame(rows), tmp_path)
+    client = TestClient(create_app())
+    wanted = {"fields": "roe", "symbol": "A.F"}
+    every = client.get("/api/stats", params=wanted).json()
+    assert every["group"]["rows"] == 8 and "listings" not in every["group"]
+    main = client.get("/api/stats", params={**wanted, "listings": "main"}).json()
+    assert main["group"]["rows"] == 5 and main["group"]["listings"] == "main"
+    assert main["fields"]["roe"]["median"] == pytest.approx(0.3)
+    assert main["fields"]["roe"]["value"] == pytest.approx(0.9)  # of the listing asked for
+    assert client.get("/api/stats", params={**wanted, "listings": "some"}).status_code == 422
+
+
+def test_api_stats_main_on_an_older_dataset_counts_every_listing(runtime) -> None:
+    client = TestClient(create_app())
+    answer = client.get("/api/stats", params={"fields": "roe", "symbol": "T0", "listings": "main"})
+    assert answer.status_code == 200
+    assert answer.json()["group"]["rows"] == 6 and "listings" not in answer.json()["group"]

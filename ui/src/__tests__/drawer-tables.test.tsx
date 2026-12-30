@@ -17,6 +17,7 @@ const FULL_2025 = {
 };
 
 vi.mock("../data", () => ({
+  peerStats: async () => null,
   company: async () => ({
     profile: { name: "Carrefour SA", country: "FR", sector: "Consumer Staples", currency: "EUR" },
     periods: [
@@ -76,6 +77,14 @@ describe("drawer tables — structurally empty columns", () => {
   it("explains the muted columns once, under Statements", async () => {
     await renderDrawer();
     expect(rtl.getByText(/oldest \(rightmost\)/)).toBeInTheDocument();
+  });
+});
+
+describe("drawer — growth implied by the market value", () => {
+  it("has its section, with the reason when the figures do not allow it", async () => {
+    const { container } = await renderDrawer();
+    // no reporting currency in this period
+    expect(container.querySelector("#drawer-implied-growth + p")).toHaveTextContent(/currency .* unknown/);
   });
 });
 

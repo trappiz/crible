@@ -76,6 +76,24 @@ export interface FieldInfo {
   type: "number" | "string" | "boolean";
 }
 
+/** One figure over the peer group; `n` counts the rows that have it. `value`
+ *  and `percentile` (0–100, the share of those rows below, ties half) are the
+ *  symbol's own, null when it has none. */
+export interface PeerField {
+  n: number;
+  median: number | null;
+  value: number | null;
+  percentile: number | null;
+}
+
+/** GET /api/stats for a symbol. `basis` is "universe" when its region × sector
+ *  holds too few rows; `listings` is "main" when each company counts once. */
+export interface PeerStats {
+  symbol: string;
+  group: { basis: string; rows: number; region?: string; sector?: string; listings?: "main" };
+  fields: Record<string, PeerField>;
+}
+
 export interface SearchHit {
   symbol: string;
   name: string | null;
@@ -216,6 +234,10 @@ export interface DataClient {
   fields(): Promise<FieldInfo[]>;
   /** published daily bars for one symbol, oldest first — [] when it has none */
   prices(symbol: string): Promise<PriceBar[]>;
+  /** api mode only — `fields` over the symbol's peer group, each company
+   *  counted once; null when the symbol is not in the snapshot, and always in
+   *  static mode (it would read a dozen columns of every company over HTTP) */
+  peerStats(symbol: string, fields: string[]): Promise<PeerStats | null>;
   /** static mode only — null while the nightly refresh has not published yet */
   manifest(): Promise<SiteManifest | null>;
   /** api mode only — queue an on-demand fetch for an uncrawled company;

@@ -172,13 +172,14 @@ def create_app() -> FastAPI:
         return runtime().prices(symbol)
 
     @app.get("/api/stats")
-    def stats(fields: str, symbol: str | None = None, query: str = ""):
+    def stats(fields: str, symbol: str | None = None, query: str = "", listings: Listings = "all"):
         """Distribution of comma-separated numeric `fields` over a peer group
         (the DSL `query`, else the symbol's region×sector, else the universe),
-        with the symbol's value and percentile. DSL errors are 422."""
+        with the symbol's value and percentile. `listings=main` counts each
+        company once, not once per exchange. DSL errors are 422."""
         wanted = [f.strip() for f in fields.split(",") if f.strip()]
         try:
-            out = runtime().stats(wanted, query=query, symbol=symbol)
+            out = runtime().stats(wanted, query=query, symbol=symbol, main_only=main_only(listings))
         except SnapshotMissingError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         if out is None:

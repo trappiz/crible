@@ -12,6 +12,7 @@ import type {
   SiteManifest,
   FieldInfo,
   FunnelCount,
+  PeerStats,
   PriceBar,
   Preset,
   ProviderInfo,
@@ -93,6 +94,10 @@ export async function prices(symbol: string): Promise<PriceBar[]> {
   return (await getClient()).prices(symbol);
 }
 
+export async function peerStats(symbol: string, fields: string[]): Promise<PeerStats | null> {
+  return (await getClient()).peerStats(symbol, fields);
+}
+
 export async function manifest(): Promise<SiteManifest | null> {
   return (await getClient()).manifest();
 }
@@ -115,6 +120,8 @@ export type {
   FieldInfo,
   FunnelCount,
   IngestHeartbeat,
+  PeerField,
+  PeerStats,
   PriceBar,
   PriceManifest,
   PriceShard,

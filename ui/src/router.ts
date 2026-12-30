@@ -1,12 +1,13 @@
-// T-016 — minimal hash router (no lib): #/ · #/status ·
+// T-016 — minimal hash router (no lib): #/ · #/status · #/compare/:symbols ·
 // #/company/:symbol (deep-linkable drawer over the screener). The screener's
 // state travels in the hash query string (#/?q=…&sort=…&listings=main) so every screen is
 // a permalink; #/company/:symbol carries it too, so refreshing or closing
 // the drawer restores the screen that found the company.
 
 import { useCallback, useEffect, useState } from "react";
+import { uniqueSymbols } from "./compare-store";
 
-export type View = "screener" | "status";
+export type View = "screener" | "status" | "compare";
 
 export interface Route {
   view: View;
@@ -17,6 +18,8 @@ export interface Route {
    *  (a query, a sort) and does not say it: that link was made when a screen
    *  had every listing */
   mainOnly: boolean;
+  /** the comparison only: every symbol of the link, once each */
+  compare?: string[];
 }
 
 // a malformed escape (#/company/%E0) must never crash the app: keep it raw
@@ -40,11 +43,21 @@ export function parseHash(hash: string): Route {
   const mainOnly = (q === null && sort === null) || params.get("listings") === "main";
   // /providers merged into /status — old permalinks keep landing somewhere
   if (path === "/status" || path === "/providers") return { view: "status", company: null, q, sort, mainOnly };
+  const compared = path.match(/^\/compare(?:\/(.*))?$/);
+  if (compared) {
+    // some apps escape the commas of a link too
+    const compare = uniqueSymbols((compared[1] ?? "").split(/,|%2C/i).map(safeDecode));
+    return { view: "compare", company: null, q, sort, mainOnly, compare };
+  }
   const company = path.match(/^\/company\/(.+)$/);
   if (company) {
     return { view: "screener", company: safeDecode(company[1]), q, sort, mainOnly };
   }
   return { view: "screener", company: null, q, sort, mainOnly };
+}
+
+export function compareHash(symbols: readonly string[]): string {
+  return symbols.length ? `#/compare/${symbols.map(encodeURIComponent).join(",")}` : "#/compare";
 }
 
 export function hashFor(route: Route): string {
@@ -58,6 +71,7 @@ export function hashFor(route: Route): string {
   const search = query ? `?${query}` : "";
   if (route.company) return `#/company/${encodeURIComponent(route.company)}${search}`;
   if (route.view === "status") return "#/status";
+  if (route.view === "compare") return compareHash(route.compare ?? []);
   return `#/${search}`;
 }
 

@@ -94,6 +94,9 @@ describe("formatCell — the verdict table", () => {
     expect(verdictKind("piotroski_f", 5)).toBeNull();
     expect(verdictKind("altman_z", 2.99)).toBeNull(); // strictly above
     expect(verdictKind("altman_z", 1.81)).toBeNull(); // strictly below
+    const zones = [2.6001, 2.6, 1.1, 1.0999].map((z) => verdictKind("altman_z_double_prime", z));
+    expect(zones).toEqual(["good", null, null, "bad"]);
+    expect([0.9999, 1, 3].map((years) => verdictKind("cash_runway_years", years))).toEqual(["warn", null, null]);
     expect(verdictKind("dechow_f", 1.85)).toBeNull();
     expect(verdictKind("dechow_f", 1.86)).toBe("warn");
     expect(verdictKind("peg_ratio", 1)).toBe("good");

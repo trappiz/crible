@@ -115,10 +115,10 @@ const CATALOG: Record<string, CatalogEntry> = {
   // worked out by the API when it reads the snapshot (src/crible/derived.py)
   avg_turnover_eur: { label: "Avg daily turnover (EUR, 30d)", group: "Trading" },
   price_age_days: { label: "Price age (days)", group: "Trading" },
+  invest_signal: { label: "Invest signal", group: "Scores" },
   insider_net_eur_90d: { label: "Insider net buying (EUR, 90d, Sweden)", group: "Trading" },
   insider_buyers_90d: { label: "Insiders buying (90d, Sweden)", group: "Trading" },
-  short_interest: { label: "Short interest (Sweden)", group: "Trading" },
-  invest_signal: { label: "Invest signal", group: "Scores" },
+  short_interest: { label: "Reported short positions (Sweden)", group: "Trading" },
   // scores
   piotroski_f: { label: "Piotroski F", group: "Scores" },
   altman_z: { label: "Altman Z", group: "Scores" },
@@ -159,7 +159,7 @@ export const GROUP_ORDER = [
 // enumerated string fields get a value dropdown instead of free text
 export const ENUM_VALUES: Record<string, string[]> = {
   region: ["europe", "us", "world"],
-  invest_signal: ["favorable", "mixed", "unfavorable", "insufficient"],
+  invest_signal: ["favorable", "mixed", "unfavorable", "not_rated"],
   // FinanceDatabase sector vocabulary (GICS-like)
   sector: [
     "Communication Services", "Consumer Discretionary", "Consumer Staples",

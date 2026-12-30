@@ -8,12 +8,22 @@ import { search, type SearchHit } from "../data";
 
 interface Props {
   onPick: (symbol: string) => void;
+  /** set where a page has a second box: ids are unique */
+  id?: string;
+  label?: string;
+  placeholder?: string;
 }
 
 const DEBOUNCE_MS = 150;
-const LISTBOX_ID = "universe-search-listbox";
 
-export function SearchBox({ onPick }: Props) {
+export function SearchBox({
+  onPick,
+  id = "universe-search",
+  label = "Search the universe",
+  placeholder = "Find a company…",
+}: Props) {
+  const listboxId = `${id}-listbox`;
+  const optionId = (index: number) => `${id}-option-${index}`;
   const [value, setValue] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [active, setActive] = useState(-1);
@@ -59,13 +69,13 @@ export function SearchBox({ onPick }: Props) {
   return (
     <div className="searchbox">
       <input
-        aria-label="Search the universe"
+        aria-label={label}
         role="combobox"
         aria-expanded={hits.length > 0}
-        aria-controls={LISTBOX_ID}
+        aria-controls={listboxId}
         aria-autocomplete="list"
-        aria-activedescendant={active >= 0 ? `search-option-${active}` : undefined}
-        placeholder="Find a company…"
+        aria-activedescendant={active >= 0 ? optionId(active) : undefined}
+        placeholder={placeholder}
         value={value}
         onChange={(event) => setValue(event.target.value)}
         onKeyDown={(event) => {
@@ -89,11 +99,11 @@ export function SearchBox({ onPick }: Props) {
         onBlur={() => setTimeout(() => setHits([]), 150)}
       />
       {hits.length > 0 && (
-        <ul role="listbox" id={LISTBOX_ID} className="searchbox-results">
+        <ul role="listbox" id={listboxId} className="searchbox-results">
           {hits.map((hit, index) => (
             <li
               key={hit.symbol}
-              id={`search-option-${index}`}
+              id={optionId(index)}
               role="option"
               aria-selected={index === active}
               className={index === active ? "active" : undefined}

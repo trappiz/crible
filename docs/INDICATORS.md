@@ -61,6 +61,12 @@ secteur…) sont les mêmes sur chaque exercice ; les ratios de cours ne sont qu
 | `gross_margin_stability` | mean / σ of gross margin (up to 8 years) | > 0 | higher · plus haut | — (`>= 10` in Cash compounders) |
 | `net_cash_to_market_cap` | (cash − debt) / market cap | ≤ 5 | higher · plus haut | `< 0` → net debt |
 | `ev_to_fcf` | enterprise value / free cash flow | > 1 | lower · plus bas | — (`<= 12` in Net cash value) |
+| `avg_turnover_eur` | average daily turnover, in euros | ≥ 0 | higher · plus haut | — |
+| `price_age_days` | days since the date of the price | ≥ 0 | lower · plus bas | — |
+| `invest_signal` | tier from 13 of the checks above | 4 values | context | — |
+| `insider_net_eur_90d` | insider purchases − sales over 90 days, in euros (Sweden) | any | higher · plus haut | — |
+| `insider_buyers_90d` | insiders who bought over 90 days (Sweden) | ≥ 0 | higher · plus haut | — |
+| `short_interest` | reported net short positions / capital (Sweden) | 0 to 1 | lower · plus bas | — |
 
 Direction reminder: distress and manipulation scores are **risk** measures (lower is
 safer); value and quality metrics are **opportunity** measures (higher is better).
@@ -1168,6 +1174,158 @@ d'entreprise. Pas de multiple pour une société qui brûle du cash ni pour une 
 d'entreprise non positive, ni à 1 ou en dessous : une entreprise entière valorisée moins d'un
 an de son free cash flow est un écart d'unité ou de devise, comme un P/E inférieur à 1.
 Dépend du cours : dernier exercice uniquement.
+
+---
+
+## 34. Trading — `avg_turnover_eur`, `price_age_days`
+
+**Formula** — `avg_turnover_eur = average volume of 30 days × last close / rate of the euro`;
+`price_age_days = today − price_asof`, in calendar days, never below 0
+
+**EN** — Whether a listing can be traded, and whether its price is a recent one:
+`avg_turnover_eur >= 100000 AND price_age_days <= 7`. Like the fields of sections 35 and 36, and
+unlike every other column, they are not in the snapshot: the API, the CLI and the MCP server work them out when they read it, for the
+latest fiscal period only. A field without its source is refused as an unknown field.
+
+- `avg_turnover_eur` comes from the last cap census (`caps/tradingview.parquet`) and the mirrored
+  ECB rates, and is as old as they are. The dataset of `crible bootstrap --light` has no census,
+  so no such field.
+- A line that has no 30-day average yet, a new listing for instance, counts with the volume of
+  the one day the census was taken.
+- It is empty for a listing the census does not quote, and for a currency without a mirrored ECB rate:
+  the Chilean and Argentine pesos at least. A filter on it leaves those markets out.
+- When the census has two rows for one symbol, the largest turnover counts.
+- The hosted site has neither field: it reads the published files in the browser.
+
+**FR** — Si une ligne s'échange, et si son cours est récent :
+`avg_turnover_eur >= 100000 AND price_age_days <= 7`. Comme les champs des sections 35 et 36, et
+contrairement aux autres colonnes, elles ne sont pas dans le snapshot : l'API, la CLI et le serveur MCP les calculent à la lecture, pour le
+dernier exercice uniquement. Un champ dont la source manque est refusé comme un champ inconnu.
+
+- `avg_turnover_eur` vient du dernier recensement des capitalisations
+  (`caps/tradingview.parquet`) et des taux BCE en miroir, et a leur âge. Le jeu de données de
+  `crible bootstrap --light` n'a pas de recensement, donc pas ce champ.
+- Une ligne qui n'a pas encore de moyenne sur 30 jours, une introduction récente par exemple,
+  compte pour le volume du seul jour du recensement.
+- Il est vide pour une ligne absente du recensement, et pour une devise sans taux BCE en miroir : au
+  moins les pesos chilien et argentin. Un filtre sur ce champ écarte ces marchés.
+- Quand le recensement a deux lignes pour un symbole, le plus grand volume d'échanges compte.
+- Le site hébergé n'a aucun des deux champs : il lit les fichiers publiés dans le navigateur.
+
+---
+
+## 35. Invest signal — `invest_signal`
+
+**Formula** — one of four values, the first that applies:
+
+1. `not_rated`: the sector is `Financials` or `Real Estate`, or fewer than 5 of the 13 checks have a value;
+2. `unfavorable`: one of `piotroski_f`, `altman_z`, `zmijewski_score`, `ohlson_o` fails, or two checks fail;
+3. `favorable`: no fail, at most one warning, at least 8 checks with a value of which 60 % pass, no
+   loss (`net_income` or `ttm_net_income` below 0), and `composite_rank >= 55`;
+4. `mixed`: everything else.
+
+| Check | Pass | Fail | Warning |
+|---|---|---|---|
+| `piotroski_f` | `>= 7` | `<= 3` | — |
+| `altman_z` | `> 2.99` | `< 1.81` | — |
+| `zmijewski_score`, `ohlson_o` | `< 0` | `> 0` | — |
+| `beneish_m` | `<= -1.78` | — | `> -1.78` |
+| `montier_c` | `<= 1` | — | `>= 5` |
+| `dechow_f` | `< 1` | — | `> 1.85` |
+| `graham_margin_of_safety` | `> 0` | `< 0` | — |
+| `ncav_to_market_cap` | `>= 1.5` | — | — |
+| `peg_ratio` | `> 0` and `<= 1` | — | — |
+| `fcf_conversion` | — | — | `< 1` |
+| `dividend_coverage` | `>= 2` | `< 1` | — |
+| `rule_of_40` | `>= 0.4` | — | — |
+
+**EN** — The tier at the top of the company drawer, as a field: `invest_signal = 'favorable'`.
+Mechanical thresholds, not investment advice. An unknown income or composite rank does not block
+`favorable`, and a company of unknown sector is rated like any other. Financials and Real Estate
+are not rated because the distress models are not made for them. Like the two fields of section 34
+it is not in the snapshot: the API, the CLI and the MCP server work it out when they read it, for
+the latest fiscal period only. A snapshot with fewer than 5 of the 13 columns has no such field,
+and neither has the hosted site, whose drawer does show the tier.
+
+**FR** — Le verdict affiché en haut du tiroir société, comme champ : `invest_signal = 'favorable'`.
+Des seuils mécaniques, pas un conseil en investissement. La première valeur qui s'applique :
+`not_rated` (secteur `Financials` ou `Real Estate`, ou moins de 5 des 13 contrôles renseignés),
+`unfavorable` (un échec de `piotroski_f`, `altman_z`, `zmijewski_score` ou `ohlson_o`, ou deux
+échecs), `favorable` (aucun échec, une alerte au plus, au moins 8 contrôles renseignés dont 60 %
+réussis, pas de perte, `composite_rank >= 55`), sinon `mixed`. Un résultat net ou un rang composite
+inconnu n'empêche pas `favorable`, et une société de secteur inconnu est notée comme les autres. Les
+financières et l'immobilier ne sont pas notés : les modèles de détresse ne sont pas faits pour eux.
+Comme les deux champs de la section 34, il n'est pas dans le snapshot : l'API, la CLI et le serveur
+MCP le calculent à la lecture, pour le dernier exercice uniquement. Un snapshot qui a moins de 5 des
+13 colonnes n'a pas ce champ, le site hébergé non plus, mais son tiroir affiche le verdict.
+
+---
+
+## 36. Swedish registers — `insider_net_eur_90d`, `insider_buyers_90d`, `short_interest`
+
+**Formula** — `insider_net_eur_90d = Σ purchases − Σ sales` of the last 90 days, in euros at the
+rate of the day of the fetch; `insider_buyers_90d` = the people among the purchases;
+`short_interest = Σ net short positions above 0.1% / share capital`
+
+**EN** — From two registers of Finansinspektionen, for the companies in them only. Like the
+fields of sections 34 and 35 they are not in the snapshot and are read next to its latest fiscal period, on an
+instance that ran `crible fetch-fi`. **That command has to be scheduled**, once a day for
+instance: figures fetched more than 7 days ago are left out, and a filter on them is then refused
+as an unknown field.
+
+- Shares bought and sold only. Allotments, gifts, options, share programmes and trades at no
+  price do not count, nor does a notification that was revised or withdrawn.
+- `short_interest` is a fraction: 0.0336 is 3.36%. Positions under 0.1% of the capital are not
+  reported, so an empty value does not mean that nobody is short.
+- Trades are totalled per ISIN. Some notifications carry the LEI of another company, so the
+  other share classes and the short positions are matched only when the LEI and the name of the
+  issuer agree, or when GLEIF gives that LEI for the ISIN. Otherwise the field stays empty.
+- `crible fetch-fi --gleif` downloads the GLEIF file (about 200 MB). Without it, a company that has
+  no notification of the last 90 days has no `short_interest`.
+
+**FR** — Tirés de deux registres de Finansinspektionen, pour les seules sociétés qui y figurent.
+Comme les champs des sections 34 et 35, ils ne sont pas dans le snapshot et se lisent à côté de son
+dernier exercice, sur une instance qui a lancé `crible fetch-fi`. **Cette commande est à
+planifier**, une fois par jour par exemple : des chiffres récupérés il y a plus de 7 jours sont
+écartés, et un filtre sur ces champs est alors refusé comme un champ inconnu.
+
+- Achats et ventes d'actions seulement. Attributions, dons, options, programmes d'actions et
+  opérations à prix nul ne comptent pas, ni une déclaration révisée ou retirée.
+- `short_interest` est une fraction : 0,0336 vaut 3,36 %. Les positions sous 0,1 % du capital ne
+  sont pas déclarées : une valeur vide ne veut pas dire que personne n'est vendeur à découvert.
+- Les opérations sont totalisées par ISIN. Certaines déclarations portent le LEI d'une autre
+  société : les autres catégories d'actions et les positions courtes ne sont rattachées que si le
+  LEI et le nom de l'émetteur concordent, ou si GLEIF donne ce LEI pour l'ISIN. Sinon le champ
+  reste vide.
+- `crible fetch-fi --gleif` télécharge le fichier GLEIF (environ 200 Mo). Sans lui, une société
+  sans déclaration sur les 90 derniers jours n'a pas de `short_interest`.
+
+---
+
+## Implied growth (company drawer) · Croissance implicite (tiroir société)
+
+**Formula** — the `g` that solves
+`market_cap = Σ(t=1..10) FCF·(1+g)^t / (1+r)^t + FCF·(1+g)^10·(1+gT) / ((r − gT)·(1+r)^10)`,
+with `r` the discount rate (default 10 %) and `gT` the terminal growth (default 2 %), both set by
+the reader. `FCF` is `ttm_free_cash_flow`, or the `free_cash_flow` of the latest year without it.
+Worked out in the browser (`ui/src/implied-growth.ts`): not a column, so not filterable.
+
+**EN** — The yearly growth of free cash flow over ten years at which the discounted flows equal the
+market value. Free cash flow is operating cash flow less capital expenditure, after interest: it is
+set against the market value, not the enterprise value, and changes in debt are ignored (a filer that
+books its interest under financing has a free cash flow before interest, and an implied growth too
+low). Both figures are in `reporting_currency`. No result when that currency, the price's or the sector is
+unknown, for Financials and Real Estate, with a price over 30 days old or dated in the future, a free cash flow that is
+zero, negative or above the market value, `r ≤ gT`, or a `g` outside −50 % to +50 %.
+
+**FR** — La croissance annuelle du free cash flow sur dix ans pour laquelle les flux actualisés
+égalent la valeur de marché. Le free cash flow est le flux d'exploitation moins les
+investissements, après intérêts : il se compare à la valeur de marché, pas à la valeur
+d'entreprise, et les variations de dette sont ignorées (qui classe ses intérêts en financement a un
+free cash flow avant intérêts, et une croissance implicite trop basse). Les deux montants sont en
+`reporting_currency`. Pas de résultat quand cette devise, celle du cours ou le secteur est inconnu, pour
+Financials et Real Estate, avec un cours de plus de 30 jours ou daté du futur, un free cash flow nul, négatif ou
+supérieur à la valeur de marché, `r ≤ gT`, ou un `g` hors de −50 % à +50 %.
 
 ---
 

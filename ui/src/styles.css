@@ -21,6 +21,7 @@ body {
 
 .topbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-2) var(--space-3);
@@ -390,6 +391,35 @@ button.fetch-now:hover {
 
 .drawer .table-note {
   margin: var(--space-1) 0 0;
+}
+
+.implied-growth-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.implied-growth-inputs input {
+  width: 72px;
+  margin-left: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--scale-small);
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-bg);
+  color: var(--color-fg);
+  border: 1px solid color-mix(in srgb, var(--color-muted) 40%, transparent);
+  border-radius: var(--radius-sm);
+}
+
+.implied-growth-inputs input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-glow);
+}
+
+.implied-growth-result {
+  margin: var(--space-2) 0;
+  max-width: 72ch;
 }
 
 .badge {
@@ -855,7 +885,7 @@ table.inventory td.note {
   background: color-mix(in srgb, var(--color-loss) 12%, transparent);
 }
 
-.invest-insufficient .invest-signal-badge {
+.invest-not_rated .invest-signal-badge {
   color: var(--color-muted);
 }
 
@@ -881,6 +911,38 @@ table.inventory td.note {
 .synthesis-hero .rank-bars {
   flex: 1;
   font-size: var(--scale-small);
+}
+
+/* among its peers: a mark on a 0–100 line, the median as its middle tick. One
+   neutral color — the place is not a verdict — and the number stands beside it */
+.drawer .peers th[scope="row"] {
+  font-weight: 400;
+}
+
+.drawer .peers .peer-place {
+  white-space: nowrap;
+}
+
+.peer-place svg {
+  overflow: visible; /* the mark at 0 or 100 */
+  vertical-align: middle;
+}
+
+.peer-place span {
+  display: inline-block;
+  min-width: 3ch;
+  margin-left: var(--space-1);
+}
+
+.peer-track,
+.peer-middle {
+  stroke: var(--color-muted);
+  stroke-width: 1;
+}
+
+.peer-mark {
+  stroke: var(--color-accent);
+  stroke-width: 3;
 }
 
 /* zero-result funnel: the per-clause survivor table in the empty state */
@@ -1452,6 +1514,228 @@ table.results .symlink:hover {
   font-size: var(--scale-small);
 }
 
+/* ------------------------------------------------- watchlist */
+
+table.results .watch-star {
+  width: 24px;
+  height: 24px;
+  /* the row keeps its height */
+  margin: -4px var(--space-1) -4px 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  line-height: 1;
+  color: var(--color-muted);
+}
+
+table.results .watch-star[aria-pressed="true"],
+table.results .watch-star:hover {
+  color: var(--color-primary);
+}
+
+.watch-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.watch-note label {
+  flex-basis: 100%;
+  font-size: var(--scale-small);
+  color: var(--color-muted);
+}
+
+.watch-note textarea {
+  flex: 1 1 100%;
+  min-width: 0;
+  resize: vertical;
+  padding: var(--space-1) var(--space-2);
+  font: inherit;
+  color: var(--color-fg);
+  background: var(--color-bg);
+  border: 1px solid color-mix(in srgb, var(--color-muted) 40%, transparent);
+  border-radius: var(--radius-sm);
+}
+
+.watch-note textarea:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.watchlist {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.watchlist-menu {
+  width: min(320px, calc(100vw - 2 * var(--space-3)));
+}
+
+.watchlist-menu p {
+  margin: 0 0 var(--space-2);
+}
+
+.watchlist-menu [role="group"],
+.watchlist-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+.watchlist-absent a {
+  color: var(--color-primary);
+}
+
+/* ------------------------------------------------- comparison */
+
+.compare-toggle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-3);
+}
+
+.compare-toggle a,
+table.compare a {
+  color: var(--color-primary);
+}
+
+/* the table scrolls both ways in its own box, so its header can stick */
+.compare-view {
+  display: flex;
+  flex-direction: column;
+}
+
+.compare-view h2:focus {
+  outline: none; /* focused by script only, when a control goes away */
+}
+
+.compare-tray {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.compare-tray li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--scale-small);
+  overflow-wrap: anywhere; /* a symbol comes from the link, however long */
+}
+
+.compare-tray button {
+  padding: 2px var(--space-2);
+  font-size: var(--scale-small);
+}
+
+.compare-add {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.compare-add .searchbox {
+  max-width: 320px;
+}
+
+.compare-scroll {
+  flex: 1 0 240px;
+  overflow: auto;
+}
+
+.compare-scroll:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+table.compare {
+  border-collapse: separate; /* collapsed borders do not travel with stuck cells */
+  border-spacing: 0;
+  font-family: var(--font-mono);
+  font-size: var(--scale-small);
+  font-variant-numeric: tabular-nums;
+}
+
+table.compare caption {
+  text-align: left;
+  color: var(--color-muted);
+  padding-bottom: var(--space-1);
+}
+
+table.compare th,
+table.compare td {
+  padding: var(--space-1) var(--space-3);
+  text-align: right;
+  vertical-align: top;
+  border-bottom: 1px solid color-mix(in srgb, var(--color-muted) 12%, transparent);
+}
+
+table.compare td {
+  min-width: 150px;
+}
+
+table.compare thead th {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  background: var(--color-bg-raised);
+  max-width: 220px;
+  overflow-wrap: anywhere;
+}
+
+table.compare th:first-child {
+  text-align: left;
+}
+
+table.compare thead th:first-child,
+table.compare th[scope="row"] {
+  position: sticky;
+  left: 0;
+  width: 220px;
+  max-width: 36vw;
+  background: var(--color-bg-raised);
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+/* the corner stays over the column it heads */
+table.compare thead th:first-child {
+  z-index: calc(var(--z-sticky) + 1);
+}
+
+table.compare th[scope="rowgroup"] {
+  padding-top: var(--space-4);
+}
+
+/* the name of a group stays in sight when the columns scroll sideways */
+.compare-group {
+  position: sticky;
+  left: var(--space-3);
+}
+
+.compare-name {
+  display: block;
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+.compare-notes {
+  max-width: 100ch;
+  margin: var(--space-2) 0 0;
+}
+
 /* ------------------------------------------------- phone width */
 
 /* the page is as wide as the screen: rows of controls wrap, only the grid
@@ -1463,12 +1747,12 @@ table.results .symlink:hover {
     min-height: 100vh;
   }
 
-  .grid-wrap {
+  .grid-wrap,
+  .compare-scroll {
     flex: 1 0 auto;
     max-height: 85vh;
   }
 
-  .topbar,
   .qb-row {
     flex-wrap: wrap;
   }

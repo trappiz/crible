@@ -83,8 +83,9 @@
 
 /* The reader's own colour (appearance.ts sets --hue and --accent-hue). One
    lightness per theme for every hue: against the raised background and under
-   its own label, the contrast is 8.7 at least in dark and 4.9 in light. The
-   chart trio stays fixed, validated like the one above. */
+   its own label, the contrast is 8.7 at least in dark and 4.6 in light. The
+   chart trio stays fixed, validated like the one above on the raised
+   background. */
 :root[data-theme="dark"][data-hue] {
   --color-fg: oklch(0.93 0.012 var(--hue));
   --color-muted: oklch(0.65 0.015 var(--hue));
@@ -102,7 +103,7 @@
   --color-muted: oklch(0.47 0.015 var(--hue));
   --color-primary: oklch(0.5 0.12 var(--hue));
   --color-accent: oklch(0.48 0.13 var(--accent-hue));
-  --color-series-1: oklch(0.64 0.108 184);
+  --color-series-1: oklch(0.6 0.105 184);
   --color-series-2: oklch(0.48 0.18 300);
   --color-series-3: oklch(0.5 0.17 10);
 }
