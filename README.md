@@ -297,7 +297,11 @@ product, running on the published dataset.
   a folder of yours, synced by Google Drive or iCloud for example, and shared between devices.
   [localkeep](https://github.com/maxgfr/localkeep) encrypts them on the device first. Where
   two devices changed the same thing in a preset, one version shows and the panel holds the other.
-  Recent filters, the theme and the company panel's settings stay on each device.
+  Recent filters, the watchlist, the theme and the company panel's settings stay on each device.
+- **Watchlist** (self-hosted too): star a company in the grid or in its panel, and note why you follow
+  it. « Watchlist (n) » runs the starred companies as an ordinary screen, `symbol IN ('AI.PA','SAP.DE')`,
+  so sorting, columns, export and links work on it. The list stays in the browser and moves to another
+  one as a JSON file. Your notes are in that file, never in a query or a link.
 - **Last-good guarantee**: a refresh that fails or covers too few symbols never publishes —
   the site keeps the previous dataset, and its Status view shows data freshness honestly.
 

@@ -13,6 +13,7 @@ import {
 import { memo, useLayoutEffect, useMemo, useRef } from "react";
 import { fieldLabel } from "../data/field-catalog";
 import { formatCell } from "../format";
+import { WatchStar } from "./WatchStar";
 import { ZeroDiagnosis } from "./ZeroDiagnosis";
 
 type Row = Record<string, unknown>;
@@ -59,9 +60,12 @@ export const ResultsGrid = memo(function ResultsGrid({
               const symbol = String(value);
               // a real link: keyboard-reachable, middle-clickable, honest URL
               return (
-                <a className="symlink" href={linkFor(symbol)} onClick={(event) => event.stopPropagation()}>
-                  {symbol}
-                </a>
+                <>
+                  <WatchStar symbol={symbol} />
+                  <a className="symlink" href={linkFor(symbol)} onClick={(event) => event.stopPropagation()}>
+                    {symbol}
+                  </a>
+                </>
               );
             }
             const { text, className, flag } = formatCell(name, value);
