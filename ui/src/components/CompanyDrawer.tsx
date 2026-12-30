@@ -17,7 +17,7 @@ import { formatCell, formatNumber } from "../format";
 import { LiveQuote } from "./LiveQuote";
 import { PeriodRow, PeriodTable, sparsePeriodFlags, STATEMENT_FIELDS } from "./PeriodTable";
 import { PriceChart } from "./PriceChart";
-import { SynthesisBlock } from "./SynthesisBlock";
+import { distressModelsApply, SynthesisBlock } from "./SynthesisBlock";
 import { TrendCharts } from "./TrendCharts";
 
 interface Props {
@@ -231,8 +231,9 @@ function priceAsof(detail: CompanyDetail): string | null {
 
 // a value with its verdict color + glyph (shared thresholds with the grid);
 // booleans keep the plain ✓/✗ path
-function Val({ column, value }: { column: string; value: unknown }) {
+function Val({ column, value, plain }: { column: string; value: unknown; plain?: boolean }) {
   if (typeof value === "boolean") return <>{value ? "✓" : "✗"}</>;
+  if (plain) return <>{formatCell(column, value).text}</>;
   const { text, className, flag } = formatCell(column, value);
   return (
     <span className={className || undefined}>
@@ -518,6 +519,10 @@ function DrawerSections({ symbol, detail }: { symbol: string; detail: CompanyDet
   // row, never per cell
   const money = (label: string) => (currency ? `${label} (${currency})` : label);
   const latestOnly = [latest];
+  // the figure without a verdict, where the model was not made for the sector
+  const unjudged = (column: string) =>
+    !distressModelsApply(latest) &&
+    ["altman_z", "altman_z_double_prime", "zmijewski_score", "ohlson_o"].includes(column);
   const latestLabels = [`latest — ${String(latest.period)}`];
 
   return (
@@ -625,7 +630,7 @@ function DrawerSections({ symbol, detail }: { symbol: string; detail: CompanyDet
                       label={label}
                       periods={periods}
                       sparse={sparse}
-                      cell={(p) => <Val column={column} value={p[column]} />}
+                      cell={(p) => <Val column={column} value={p[column]} plain={unjudged(column)} />}
                     />
                     {components.map((component) => (
                       <PeriodRow
@@ -663,7 +668,7 @@ function DrawerSections({ symbol, detail }: { symbol: string; detail: CompanyDet
                               labelClass="meta"
                               label={`· ${component}`}
                               periods={latestOnly}
-                              cell={(p) => <Val column={component} value={p[component]} />}
+                              cell={(p) => <Val column={component} value={p[component]} plain={unjudged(component)} />}
                             />
                           ))}
                         </Fragment>
