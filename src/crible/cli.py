@@ -9,6 +9,7 @@ from pathlib import Path
 
 import typer
 
+from crible import store
 from crible.dsl.parser import DslError
 from crible.presets import PRESETS
 from crible.runtime import Runtime, SnapshotMissingError
@@ -149,6 +150,79 @@ def screen(
         if not rows.empty:  # --limit 0 is a count: no pandas "Empty DataFrame" banner
             typer.echo(rows.to_string(index=False))
         typer.echo(f"({len(rows)} of {total} matching rows)" if limit else f"{total} matching rows")
+
+
+@app.command()
+def alert(
+    name: str = typer.Argument(..., help="What to call it, e.g. swedish-value"),
+    query: str = typer.Argument(None, help="Filter DSL, as in `crible screen`"),
+    preset: str = typer.Option(None, "--preset", help="Watch a named preset instead of a query"),
+    listings: str = typer.Option("main", "--listings", help="main (one row per company) | all"),
+    url: str = typer.Option(
+        None,
+        "--url",
+        envvar="CRIBLE_ALERT_URL",
+        help="Also POST the message there as plain text (ntfy, a webhook), when something changed",
+    ),
+) -> None:
+    """Tell which companies are new in a screen, and which left it, since the last run."""
+    from crible import alerts, config
+
+    main_only = _main_only(listings)
+    dsl = _resolve_query(query, preset)
+    if not dsl:
+        _fail("an alert needs a query or a --preset")
+    try:
+        rows, total = Runtime.from_env().screen(
+            dsl, sort="symbol", limit=store.EXPORT_LIMIT, main_only=main_only, columns=["symbol", "name"]
+        )
+        if total > len(rows):
+            _fail(f"{total} companies match: narrow the query, an alert follows {len(rows)} at most")
+        names = rows["name"] if "name" in rows else rows["symbol"]
+        matching = {
+            s: str(n) if isinstance(n, str) else s for s, n in zip(rows["symbol"], names, strict=True)
+        }
+        change = alerts.compare(config.data_dir(), name, dsl, matching)
+    except SnapshotMissingError as exc:
+        _fail(str(exc))
+    except DslError as exc:
+        _fail(f"invalid query: {exc}")
+    except ValueError as exc:
+        _fail(str(exc))
+    typer.echo(change.message())
+    if url and change.changed:
+        try:
+            alerts.send(url, change.message())
+        except Exception as exc:  # noqa: BLE001 — not remembered: the next run tells it again
+            _fail(f"the alert could not be sent ({type(exc).__name__})")
+    alerts.remember(config.data_dir(), name, dsl, matching)
+
+
+@app.command("fetch-fi")
+def fetch_fi(
+    gleif: bool = typer.Option(
+        False,
+        "--gleif",
+        help="Also download the ISIN→LEI file (about 200 MB, weekly at most): without it, short positions"
+        " are only known for companies whose insiders traded in the last 90 days",
+    ),
+) -> None:
+    """Fetch insider trades and short positions of Swedish companies (Finansinspektionen)."""
+    from crible import config
+    from crible.finansinspektionen import fetch_register
+
+    try:
+        if gleif:
+            from crible.providers.gleif import fetch_gleif
+
+            fetch_gleif(config.data_dir())
+        table = fetch_register(config.data_dir())
+    except Exception as exc:  # noqa: BLE001 — a download that failed, whatever raised it
+        _fail(str(exc))
+    typer.echo(
+        f"{len(table)} ISINs: {int(table['insider_net_eur_90d'].notna().sum())} with insider trades,"
+        f" {int(table['short_interest'].notna().sum())} with short positions"
+    )
 
 
 @app.command()

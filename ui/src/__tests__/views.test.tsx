@@ -4,6 +4,7 @@
 
 import { fireEvent, render, screen as rtl, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_APPEARANCE } from "../appearance";
 import { AppearanceSection } from "../components/AppearanceSection";
 import { StatusView } from "../components/StatusView";
 
@@ -51,7 +52,7 @@ beforeEach(() => {
 describe("StatusView (T-019)", () => {
   it("renders coverage, freshness histogram, budget gauge and provider health", async () => {
     mockApi();
-    render(<StatusView pref="dark" onPref={() => {}} />);
+    render(<StatusView pref="dark" onPref={() => {}} appearance={DEFAULT_APPEARANCE} onAppearance={() => {}} />);
     await waitFor(() => expect(rtl.getByText(/2\.4\s?%/)).toBeInTheDocument());
     expect(rtl.getByText(/<7d/)).toBeInTheDocument();
     expect(rtl.getByText(/120/)).toBeInTheDocument();
@@ -62,14 +63,14 @@ describe("StatusView (T-019)", () => {
 
   it("teaches when there is no heartbeat yet", async () => {
     mockApi({ "/api/status": { universe: 0, snapshot: false } });
-    render(<StatusView pref="dark" onPref={() => {}} />);
+    render(<StatusView pref="dark" onPref={() => {}} appearance={DEFAULT_APPEARANCE} onAppearance={() => {}} />);
     await waitFor(() => expect(rtl.getByText(/no crawl heartbeat/i)).toBeInTheDocument());
     expect(rtl.getByText(/docker compose up/)).toBeInTheDocument();
   });
 
   it("is one merged page: observatory and theme prefs coexist — NO provider table", async () => {
     mockApi();
-    render(<StatusView pref="dark" onPref={() => {}} />);
+    render(<StatusView pref="dark" onPref={() => {}} appearance={DEFAULT_APPEARANCE} onAppearance={() => {}} />);
     await waitFor(() => expect(rtl.getByText(/2\.4\s?%/)).toBeInTheDocument());
     expect(rtl.getByRole("heading", { name: /appearance/i })).toBeInTheDocument();
     // users never see the provider inventory (operator concern, DATA-SOURCES.md)
@@ -80,7 +81,7 @@ describe("StatusView (T-019)", () => {
 
   it("keeps the Appearance section even when the crawl has no heartbeat", async () => {
     mockApi({ "/api/status": { universe: 0, snapshot: false } });
-    render(<StatusView pref="dark" onPref={() => {}} />);
+    render(<StatusView pref="dark" onPref={() => {}} appearance={DEFAULT_APPEARANCE} onAppearance={() => {}} />);
     await waitFor(() => expect(rtl.getByText(/no crawl heartbeat/i)).toBeInTheDocument());
     expect(rtl.getByRole("heading", { name: /appearance/i })).toBeInTheDocument();
     expect(rtl.getByRole("radio", { name: /auto/i })).toBeInTheDocument();
@@ -90,7 +91,7 @@ describe("StatusView (T-019)", () => {
 describe("AppearanceSection (T-020)", () => {
   it("exposes the theme preference, auto included", async () => {
     const onPref = vi.fn();
-    render(<AppearanceSection pref="dark" onPref={onPref} />);
+    render(<AppearanceSection pref="dark" onPref={onPref} appearance={DEFAULT_APPEARANCE} onAppearance={vi.fn()} />);
     fireEvent.click(rtl.getByRole("radio", { name: /paper terminal/i }));
     expect(onPref).toHaveBeenCalledWith("light");
     fireEvent.click(rtl.getByRole("radio", { name: /auto/i }));

@@ -61,6 +61,26 @@ describe("drawer synthesis placement", () => {
   });
 });
 
+describe("drawer trading figures", () => {
+  const withFigures = (more: object) => async () => ({
+    profile: { name: "Acme" },
+    periods: [{ symbol: "ACME", period: "2025", ...more }, { symbol: "ACME", period: "2024" }],
+  });
+
+  it("shows those the API has, and no section without any", async () => {
+    companyMock.mockImplementation(withFigures({ avg_turnover_eur: 52000, short_interest: null }));
+    const { unmount } = render(<CompanyDrawer symbol="ACME" onClose={() => {}} />);
+    await waitFor(() => expect(rtl.getByRole("heading", { name: "Trading" })).toBeInTheDocument());
+    expect(rtl.getByText("Avg daily turnover (EUR, 30d)")).toBeInTheDocument();
+    expect(rtl.queryByText("Short interest (Sweden)")).not.toBeInTheDocument();
+    unmount();
+    companyMock.mockImplementation(withFigures({}));
+    render(<CompanyDrawer symbol="ACME" onClose={() => {}} />);
+    await waitFor(() => expect(rtl.getByRole("heading", { name: "Statements" })).toBeInTheDocument());
+    expect(rtl.queryByRole("heading", { name: "Trading" })).not.toBeInTheDocument();
+  });
+});
+
 describe("on-demand fetch (FR-012)", () => {
   it("an uncrawled company offers 'Fetch now' and shows the queued state", async () => {
     const { unmount } = render(<CompanyDrawer symbol="ACME" onClose={() => {}} />);

@@ -109,7 +109,8 @@ function kindGlyph(kind: VerdictKind): string {
 
 // ---------------------------------------------------------------- invest signal
 // One deterministic tier from the SAME verdict table the counters use — no
-// second rule set. Display-only synthesis: mechanical thresholds, never advice.
+// second rule set. Mechanical thresholds, never advice. The API serves the same rules
+// as the field invest_signal (src/crible/signal.py): signal-golden.json locks the two.
 
 export type InvestSignal = "favorable" | "mixed" | "unfavorable" | "insufficient";
 
@@ -121,11 +122,22 @@ export interface InvestVerdict {
 // a distress-model red flag vetoes on its own — solvency first
 const CRITICAL_COLUMNS = ["piotroski_f", "altman_z", "zmijewski_score", "ohlson_o"];
 
+// the distress models were not fitted on companies whose business is leverage
+const UNFIT_SECTORS = ["Financials", "Real Estate"];
+
+// a pass share alone would reward the company that says the least
+const FAVORABLE_MIN_CHECKS = 8;
 const FAVORABLE_GOOD_SHARE = 0.6;
 const FAVORABLE_MIN_COMPOSITE = 55;
 
 export function investVerdict(latest: Record<string, unknown>): InvestVerdict {
   const { families, decidable } = synthesize(latest);
+  if (UNFIT_SECTORS.includes(String(latest.sector))) {
+    return {
+      signal: "insufficient",
+      reason: `these checks are not made for ${String(latest.sector).toLowerCase()} — compare with its peers instead`,
+    };
+  }
   if (decidable < THIN_DATA_BELOW) {
     return {
       signal: "insufficient",
@@ -146,9 +158,13 @@ export function investVerdict(latest: Record<string, unknown>): InvestVerdict {
     return { signal: "unfavorable", reason: `${bad} failed checks of ${decidable}` };
   }
   const composite = numeric(latest, "composite_rank");
+  const income = numeric(latest, "net_income");
+  const loss = income !== null && income <= 0;
   if (
     bad === 0 &&
     warn <= 1 &&
+    !loss &&
+    decidable >= FAVORABLE_MIN_CHECKS &&
     good >= Math.ceil(decidable * FAVORABLE_GOOD_SHARE) &&
     (composite === null || composite >= FAVORABLE_MIN_COMPOSITE)
   ) {
@@ -161,7 +177,9 @@ export function investVerdict(latest: Record<string, unknown>): InvestVerdict {
   }
   return {
     signal: "mixed",
-    reason: `${good} pass · ${bad} fail · ${warn} warn of ${decidable} checks`,
+    reason: `${good} pass · ${bad} fail · ${warn} warn of ${decidable} checks` +
+      (loss ? " · loss-making" : "") +
+      (decidable < FAVORABLE_MIN_CHECKS ? ` · favorable needs ${FAVORABLE_MIN_CHECKS} checks` : ""),
   };
 }
 
@@ -169,7 +187,7 @@ const SIGNAL_BADGES: Record<InvestSignal, { glyph: string; label: string }> = {
   favorable: { glyph: "✓", label: "Favorable" },
   mixed: { glyph: "!", label: "Mixed" },
   unfavorable: { glyph: "✗", label: "Unfavorable" },
-  insufficient: { glyph: "—", label: "Not enough data" },
+  insufficient: { glyph: "—", label: "Not rated" },
 };
 
 export function SynthesisBlock({

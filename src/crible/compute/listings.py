@@ -143,8 +143,8 @@ def _flag(listings: pd.DataFrame, column: str) -> pd.Series:
     return listings[column].astype("boolean").fillna(False).astype(bool)
 
 
-def _turnover(data_dir: Path | str) -> pd.Series:
-    """symbol → the last day's turnover in euros (cap census), empty without it.
+def turnover(data_dir: Path | str) -> pd.Series:
+    """symbol → a day's turnover in euros (cap census, on its 30-day average volume), empty without it.
     London, Johannesburg and Tel Aviv are quoted there in the hundredth of their
     currency, which has no rate of its own."""
     from crible.providers.fx import MINOR_UNITS, load_rates
@@ -194,7 +194,7 @@ def other_securities(rows: pd.DataFrame, company: pd.Series, data_dir: Path | st
         return ratio.notna() & ~ratio.between(1 / OTHER_SECURITY_FACTOR, OTHER_SECURITY_FACTOR)
 
     line = [company, listings["isin"], currency]
-    quoted = cap.where(cap.index.isin(_turnover(data_dir).index)).groupby(line).transform("median")
+    quoted = cap.where(cap.index.isin(turnover(data_dir).index)).groupby(line).transform("median")
     every = cap.groupby(line).transform("median").where(cap.groupby(line).transform("count") >= 3)
     odd = apart(quoted.fillna(every))
     cap = cap.mask(odd)
@@ -242,7 +242,7 @@ def _main(listings: pd.DataFrame, company: pd.Series, data_dir: Path | str) -> l
             "home": (venue == column("country")).fillna(False).astype(bool),
             "isin_home": (venue == isin_country).fillna(False).astype(bool),
             "primary": _flag(listings, "primary_listing"),
-            "turnover": _turnover(data_dir).reindex(listings.index).fillna(0.0),
+            "turnover": turnover(data_dir).reindex(listings.index).fillna(0.0),
             "length": listings.index.str.len(),
             "symbol": listings.index,
         }

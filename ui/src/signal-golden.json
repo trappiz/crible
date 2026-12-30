@@ -1,0 +1,30 @@
+{
+  "base": {
+    "piotroski_f": 8, "altman_z": 4.1, "beneish_m": -2.6, "zmijewski_score": -1.5,
+    "ohlson_o": -2.0, "montier_c": 1, "dechow_f": 0.4, "graham_margin_of_safety": 0.25,
+    "ncav_to_market_cap": null, "peg_ratio": 0.8, "fcf_conversion": 1.2,
+    "dividend_coverage": 2.5, "rule_of_40": 0.5, "composite_rank": 82,
+    "net_income": 1000, "sector": "Industrials"
+  },
+  "cases": [
+    { "name": "clean sheet", "change": {}, "signal": "favorable" },
+    { "name": "no composite", "change": { "composite_rank": null }, "signal": "favorable" },
+    { "name": "weak composite", "change": { "composite_rank": 30 }, "signal": "mixed" },
+    { "name": "composite at the gate", "change": { "composite_rank": 55 }, "signal": "favorable" },
+    { "name": "distress model", "change": { "altman_z": 1.2 }, "signal": "unfavorable" },
+    { "name": "one soft fail", "change": { "dividend_coverage": 0.5 }, "signal": "mixed" },
+    { "name": "two soft fails", "change": { "dividend_coverage": 0.5, "graham_margin_of_safety": -0.2 }, "signal": "unfavorable" },
+    { "name": "one warning", "change": { "beneish_m": -1.0 }, "signal": "favorable" },
+    { "name": "two warnings", "change": { "beneish_m": -1.0, "dechow_f": 2.0 }, "signal": "mixed" },
+    { "name": "a loss", "change": { "net_income": -5 }, "signal": "mixed" },
+    { "name": "income unknown", "change": { "net_income": null }, "signal": "favorable" },
+    { "name": "eight checks", "change": { "ohlson_o": null, "montier_c": null, "dechow_f": null, "peg_ratio": null }, "signal": "favorable" },
+    { "name": "seven checks", "change": { "ohlson_o": null, "montier_c": null, "dechow_f": null, "peg_ratio": null, "beneish_m": null }, "signal": "mixed" },
+    { "name": "seven checks, one distress", "change": { "altman_z": 1.0, "montier_c": null, "dechow_f": null, "peg_ratio": null, "beneish_m": null, "ohlson_o": null }, "signal": "unfavorable" },
+    { "name": "four checks", "change": { "ohlson_o": null, "montier_c": null, "dechow_f": null, "peg_ratio": null, "beneish_m": null, "zmijewski_score": null, "rule_of_40": null, "fcf_conversion": null }, "signal": "insufficient" },
+    { "name": "a bank", "change": { "sector": "Financials" }, "signal": "insufficient" },
+    { "name": "a property company in distress", "change": { "sector": "Real Estate", "altman_z": 0.5 }, "signal": "insufficient" },
+    { "name": "sector unknown", "change": { "sector": null }, "signal": "favorable" },
+    { "name": "mid-bands", "change": { "piotroski_f": 5, "altman_z": 2.5, "montier_c": 3, "dechow_f": 1.2, "peg_ratio": 2, "rule_of_40": 0.1 }, "signal": "mixed" }
+  ]
+}

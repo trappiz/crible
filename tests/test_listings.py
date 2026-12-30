@@ -349,7 +349,7 @@ def test_london_trades_in_pence(tmp_path) -> None:
     rates = _mirror_file(tmp_path)
     rates.parent.mkdir(parents=True, exist_ok=True)
     rates.write_text('{"rates": {"AUD": 1.76, "GBP": 0.87}}')
-    turnover = listings._turnover(tmp_path)
+    turnover = listings.turnover(tmp_path)
     assert turnover["GLEN.L"] == pytest.approx(6_318_373 * 4.831 / 0.87)
     glencore = {"country": "CH", "primary_listing": True}
     assert _mains(

@@ -585,7 +585,7 @@ table.results tr.selected td:last-child {
 .stat {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 18px;
+  font-size: calc(18px * var(--text-size, 1));
   font-weight: 650;
 }
 
@@ -734,6 +734,28 @@ table.inventory td.note {
   margin: 0;
 }
 
+.appearance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4) var(--space-8);
+}
+
+.appearance input {
+  accent-color: var(--color-primary);
+}
+
+.color-swatch {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: var(--radius-sm);
+}
+
+.hue-slider {
+  vertical-align: middle;
+}
+
 .theme-pref label {
   display: block;
   padding: 2px 0;
@@ -851,7 +873,7 @@ table.inventory td.note {
 .synthesis-rank {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 28px;
+  font-size: calc(28px * var(--text-size, 1));
   line-height: 1.1;
   color: var(--color-fg);
 }

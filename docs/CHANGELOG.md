@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased — 2026-12-30 (self-hosted extras)
+
+- **Text size and colour can be chosen** under Status → Appearance: five sizes, five colours next to
+  the amber, and any other hue on a slider. Kept in the browser.
+- **The invest signal is stricter, and a field**: favorable needs 8 of the 13 checks to have data, and
+  no loss. Financials and Real Estate are not rated: the distress models were not made for them.
+  `invest_signal = 'favorable'` filters on it in the API and the CLI.
+- **`avg_turnover_eur` and `price_age_days`**: what trades in a day (30-day average volume), and how
+  old the price is. Worked out when the snapshot is read, so they work on the published dataset.
+- **`crible fetch-fi`**: insider trades and short positions of Swedish companies, opt-in
+  (`docs/DATA-SOURCES.md`). `--gleif` covers the companies without a recent insider trade.
+- **`crible alert NAME "query"`** tells which companies are new in a screen and which left it since
+  the last run, and posts it to `--url` (ntfy, a webhook).
+- The hosted site has none of the new fields: they are the API's and the CLI's.
+
 ## Unreleased — 2026-12-27 (your own storage)
 
 - **Saved presets can be kept on a storage of your own**, and shared between devices: GitHub,

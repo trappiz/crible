@@ -5,6 +5,7 @@
 
 import { render, screen as rtl } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import golden from "../signal-golden.json";
 import { investVerdict, SynthesisBlock } from "../components/SynthesisBlock";
 
 // clean sheet: 11 goods, 1 mid-band (fcf_conversion), 1 missing (ncav)
@@ -59,6 +60,20 @@ describe("investVerdict", () => {
     const verdict = investVerdict({ piotroski_f: 8 });
     expect(verdict.signal).toBe("insufficient");
     expect(verdict.reason).toContain("only 1 checks decidable");
+  });
+});
+
+// the same cases run against src/crible/signal.py (tests/test_signal.py)
+describe("signal-golden.json", () => {
+  it.each(golden.cases)("$name → $signal", ({ change, signal }) => {
+    expect(investVerdict({ ...golden.base, ...change }).signal).toBe(signal);
+  });
+
+  it("says why a company with few checks or a loss is not favorable", () => {
+    expect(investVerdict({ ...golden.base, net_income: -5 }).reason).toContain("loss-making");
+    const few = { ...golden.base, ohlson_o: null, montier_c: null, dechow_f: null, peg_ratio: null, beneish_m: null };
+    expect(investVerdict(few).reason).toContain("favorable needs 8 checks");
+    expect(investVerdict({ ...golden.base, sector: "Financials" }).reason).toContain("financials");
   });
 });
 

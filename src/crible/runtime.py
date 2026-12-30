@@ -20,7 +20,7 @@ from crible.compute.snapshot import SNAPSHOT_NAME
 from crible.dataset import is_light, light_marker
 from crible.dsl.compiler import field_kind
 from crible.dsl.parser import DslError
-from crible import store
+from crible import derived, store
 from crible.store import field_types_from_relation, screen_with_total
 
 
@@ -64,7 +64,7 @@ DEFAULT_FIELDS = ("composite_rank", "piotroski_f", "altman_z", "beneish_m", "ret
 # over the whole parquet on every request — twice (rows + count) before.
 _LATEST_SQL = f"CREATE TABLE snapshot_latest AS {latest_select('read_parquet(?)')}"
 _latest_lock = threading.Lock()
-_latest_cache: dict[str, tuple[tuple[int, int], duckdb.DuckDBPyConnection, dict[str, str]]] = {}
+_latest_cache: dict[str, tuple[tuple, duckdb.DuckDBPyConnection, dict[str, str]]] = {}
 
 
 def _latest(snapshot: Path) -> tuple[duckdb.DuckDBPyConnection, dict[str, str]]:
@@ -76,12 +76,14 @@ def _latest(snapshot: Path) -> tuple[duckdb.DuckDBPyConnection, dict[str, str]]:
             "no snapshot yet — run `crible bootstrap --light` for the published one (about 170 MB),"
             " or `crible ingest` then `crible compute` for your own"
         ) from None
-    key, stamp = str(snapshot.resolve()), (stat.st_mtime_ns, stat.st_size)
+    data_dir = snapshot.parent.parent
+    key, stamp = str(snapshot.resolve()), (stat.st_mtime_ns, stat.st_size, *derived.stamp(data_dir))
     with _latest_lock:
         cached = _latest_cache.get(key)
         if cached is None or cached[0] != stamp:
             con = duckdb.connect()
             con.execute(_LATEST_SQL, [snapshot.as_posix()])
+            derived.attach(con, data_dir)
             # the previous connection is left to the GC: a request may still
             # hold a cursor on it
             cached = (stamp, con, field_types_from_relation(con))
@@ -224,7 +226,8 @@ class Runtime:
             con.close()
             asked = [c for c in dict.fromkeys(["symbol", "period", *fields]) if c in types or c in fields]
             identity = [c for c in (*IDENTITY, "region") if c in types]  # for a profile without a universe
-            columns = store.projection([*asked, *identity], set(types))
+            stored = [c for c in asked if c not in derived.DERIVED_FIELDS]
+            columns = store.projection([*stored, *identity], set(types))
         profile: dict | None = None
         if self.universe_path().exists():
             con = duckdb.connect()
@@ -249,11 +252,14 @@ class Runtime:
             finally:
                 con.close()
             periods = json.loads(history.to_json(orient="records"))
+            if periods:  # they are of today, so of the latest period only
+                wanted = [f for f in derived.DERIVED_FIELDS if asked is None or f in asked]
+                periods[0] |= self.latest(symbol, wanted)
             if profile is None and periods:
                 profile = {k: periods[0].get(k) for k in ("symbol", "name", "country", "region", "sector")}
 
         if asked is not None:
-            periods = [{k: row[k] for k in asked} for row in periods]
+            periods = [{k: row.get(k) for k in asked} for row in periods]
         if profile is None:
             return None
         clean_profile = {k: (None if pd.isna(v) else v) for k, v in profile.items()}

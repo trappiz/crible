@@ -58,6 +58,18 @@
         } catch (e) {
           document.documentElement.dataset.theme = "dark";
         }
+        // text size and colour (mirrors src/appearance.ts)
+        try {
+          var root = document.documentElement;
+          var look = JSON.parse(localStorage.getItem("crible-appearance") || "{}");
+          if (typeof look.textSize === "number" && look.textSize >= 80 && look.textSize <= 160)
+            root.style.setProperty("--text-size", String(look.textSize / 100));
+          if (typeof look.hue === "number" && look.hue >= 0 && look.hue <= 359) {
+            root.dataset.hue = "";
+            root.style.setProperty("--hue", String(look.hue));
+            root.style.setProperty("--accent-hue", Math.abs(look.hue - 300) < 45 ? "195" : "300");
+          }
+        } catch (e) {}
       })();
     </script>
   </head>

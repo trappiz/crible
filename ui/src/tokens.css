@@ -28,9 +28,10 @@
     sans-serif;
   --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, "Cascadia Mono",
     Consolas, "Liberation Mono", monospace;
-  --scale-body: 13px;
-  --scale-h1: 20px;
-  --scale-small: 11px;
+  /* --text-size: the reader's choice, 1 by default (appearance.ts) */
+  --scale-body: calc(13px * var(--text-size, 1));
+  --scale-h1: calc(20px * var(--text-size, 1));
+  --scale-small: calc(11px * var(--text-size, 1));
 
   --space-1: 4px;
   --space-2: 8px;
@@ -78,6 +79,32 @@
   --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.12);
   --shadow-glow: 0 0 0 1px var(--color-primary),
     0 0 10px color-mix(in oklch, var(--color-primary) 20%, transparent);
+}
+
+/* The reader's own colour (appearance.ts sets --hue and --accent-hue). One
+   lightness per theme for every hue: against the raised background and under
+   its own label, the contrast is 8.7 at least in dark and 4.9 in light. The
+   chart trio stays fixed, validated like the one above. */
+:root[data-theme="dark"][data-hue] {
+  --color-fg: oklch(0.93 0.012 var(--hue));
+  --color-muted: oklch(0.65 0.015 var(--hue));
+  --color-primary: oklch(0.77 0.12 var(--hue));
+  --color-on-primary: oklch(0.16 0.02 var(--hue));
+  --color-accent: oklch(0.66 0.13 var(--accent-hue));
+  --color-series-1: oklch(0.69 0.112 184);
+  --color-series-2: oklch(0.54 0.18 300);
+  --color-series-3: oklch(0.6 0.17 10);
+}
+
+:root[data-theme="light"][data-hue] {
+  --color-bg-raised: oklch(0.955 0.004 var(--hue));
+  --color-fg: oklch(0.25 0.015 var(--hue));
+  --color-muted: oklch(0.47 0.015 var(--hue));
+  --color-primary: oklch(0.5 0.12 var(--hue));
+  --color-accent: oklch(0.48 0.13 var(--accent-hue));
+  --color-series-1: oklch(0.64 0.108 184);
+  --color-series-2: oklch(0.48 0.18 300);
+  --color-series-3: oklch(0.5 0.17 10);
 }
 
 @media (prefers-reduced-motion: reduce) {
