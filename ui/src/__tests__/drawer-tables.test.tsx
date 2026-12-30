@@ -80,6 +80,14 @@ describe("drawer tables — structurally empty columns", () => {
   });
 });
 
+describe("drawer — growth implied by the market value", () => {
+  it("has its section, with the reason when the figures do not allow it", async () => {
+    const { container } = await renderDrawer();
+    // no reporting currency in this period
+    expect(container.querySelector("#drawer-implied-growth + p")).toHaveTextContent(/currency .* unknown/);
+  });
+});
+
 describe("drawer layout — charts after the numbers", () => {
   it("keeps the price chart and Trends below the last number table", async () => {
     await renderDrawer();
