@@ -112,6 +112,9 @@ const CATALOG: Record<string, CatalogEntry> = {
   total_debt_growth: { label: "Debt growth (YoY)", group: "Growth (YoY)" },
   revenue_cagr_3y: { label: "Revenue CAGR (3y)", group: "Growth (3y)" },
   net_income_cagr_3y: { label: "Earnings CAGR (3y)", group: "Growth (3y)" },
+  // worked out by the API when it reads the snapshot (src/crible/derived.py)
+  avg_turnover_eur: { label: "Avg daily turnover (EUR, 30d)", group: "Trading" },
+  price_age_days: { label: "Price age (days)", group: "Trading" },
   // scores
   piotroski_f: { label: "Piotroski F", group: "Scores" },
   altman_z: { label: "Altman Z", group: "Scores" },
@@ -145,7 +148,7 @@ const CATALOG: Record<string, CatalogEntry> = {
 
 // display order for the field select's optgroups; unknown groups append after
 export const GROUP_ORDER = [
-  "Identity", "Scores", "Ranks", "Value", "Valuation", "Profitability", "Health",
+  "Identity", "Scores", "Ranks", "Trading", "Value", "Valuation", "Profitability", "Health",
   "Efficiency", "Fundamentals", "Growth (YoY)", "Growth (3y)", "Other",
 ];
 

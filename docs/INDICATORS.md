@@ -61,6 +61,8 @@ secteur…) sont les mêmes sur chaque exercice ; les ratios de cours ne sont qu
 | `gross_margin_stability` | mean / σ of gross margin (up to 8 years) | > 0 | higher · plus haut | — (`>= 10` in Cash compounders) |
 | `net_cash_to_market_cap` | (cash − debt) / market cap | ≤ 5 | higher · plus haut | `< 0` → net debt |
 | `ev_to_fcf` | enterprise value / free cash flow | > 1 | lower · plus bas | — (`<= 12` in Net cash value) |
+| `avg_turnover_eur` | average daily turnover, in euros | ≥ 0 | higher · plus haut | — |
+| `price_age_days` | days since the date of the price | ≥ 0 | lower · plus bas | — |
 
 Direction reminder: distress and manipulation scores are **risk** measures (lower is
 safer); value and quality metrics are **opportunity** measures (higher is better).
@@ -1168,6 +1170,43 @@ d'entreprise. Pas de multiple pour une société qui brûle du cash ni pour une 
 d'entreprise non positive, ni à 1 ou en dessous : une entreprise entière valorisée moins d'un
 an de son free cash flow est un écart d'unité ou de devise, comme un P/E inférieur à 1.
 Dépend du cours : dernier exercice uniquement.
+
+---
+
+## 34. Trading — `avg_turnover_eur`, `price_age_days`
+
+**Formula** — `avg_turnover_eur = average volume of 30 days × last close / rate of the euro`;
+`price_age_days = today − price_asof`, in calendar days, never below 0
+
+**EN** — Whether a listing can be traded, and whether its price is a recent one:
+`avg_turnover_eur >= 100000 AND price_age_days <= 7`. Unlike every other column they are not in
+the snapshot: the API, the CLI and the MCP server work them out when they read it, for the
+latest fiscal period only. A field without its source is refused as an unknown field.
+
+- `avg_turnover_eur` comes from the last cap census (`caps/tradingview.parquet`) and the mirrored
+  ECB rates, and is as old as they are. The dataset of `crible bootstrap --light` has no census,
+  so no such field.
+- A line that has no 30-day average yet, a new listing for instance, counts with the volume of
+  the one day the census was taken.
+- It is empty for a listing the census does not quote, and for a currency without a mirrored ECB rate:
+  the Chilean and Argentine pesos at least. A filter on it leaves those markets out.
+- When the census has two rows for one symbol, the largest turnover counts.
+- The hosted site has neither field: it reads the published files in the browser.
+
+**FR** — Si une ligne s'échange, et si son cours est récent :
+`avg_turnover_eur >= 100000 AND price_age_days <= 7`. Contrairement aux autres colonnes, elles ne
+sont pas dans le snapshot : l'API, la CLI et le serveur MCP les calculent à la lecture, pour le
+dernier exercice uniquement. Un champ dont la source manque est refusé comme un champ inconnu.
+
+- `avg_turnover_eur` vient du dernier recensement des capitalisations
+  (`caps/tradingview.parquet`) et des taux BCE en miroir, et a leur âge. Le jeu de données de
+  `crible bootstrap --light` n'a pas de recensement, donc pas ce champ.
+- Une ligne qui n'a pas encore de moyenne sur 30 jours, une introduction récente par exemple,
+  compte pour le volume du seul jour du recensement.
+- Il est vide pour une ligne absente du recensement, et pour une devise sans taux BCE en miroir : au
+  moins les pesos chilien et argentin. Un filtre sur ce champ écarte ces marchés.
+- Quand le recensement a deux lignes pour un symbole, le plus grand volume d'échanges compte.
+- Le site hébergé n'a aucun des deux champs : il lit les fichiers publiés dans le navigateur.
 
 ---
 

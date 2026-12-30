@@ -3,7 +3,7 @@
 // handle), and both survive a close/reopen. Pointer-capture drags are not
 // exercised here — jsdom has no layout.
 
-import { act, fireEvent, render, screen as rtl, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen as rtl, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CompanyDrawer } from "../components/CompanyDrawer";
 import type { CompanyDetail } from "../data/types";
@@ -58,6 +58,28 @@ describe("drawer synthesis placement", () => {
     // the mocked company has periods: [] — metadata only, no synthesis
     expect(rtl.queryByLabelText("Synthesis")).not.toBeInTheDocument();
     unmount();
+  });
+});
+
+describe("drawer trading figures", () => {
+  const withFigures = (more: object) => async () => ({
+    profile: { name: "Acme" },
+    periods: [{ symbol: "ACME", period: "2025", ...more }, { symbol: "ACME", period: "2024" }],
+  });
+
+  it("shows those the API has, and no section without any", async () => {
+    companyMock.mockImplementation(withFigures({ avg_turnover_eur: 52000, price_age_days: null }));
+    const { unmount } = render(<CompanyDrawer symbol="ACME" onClose={() => {}} />);
+    await waitFor(() => expect(rtl.getByRole("heading", { name: "Trading" })).toBeInTheDocument());
+    const row = rtl.getByText("Avg daily turnover (EUR, 30d)");
+    // the census can be weeks old
+    expect(within(row.closest("table")!).getByRole("columnheader", { name: "latest" })).toBeInTheDocument();
+    expect(rtl.queryByText("Price age (days)")).not.toBeInTheDocument();
+    unmount();
+    companyMock.mockImplementation(withFigures({}));
+    render(<CompanyDrawer symbol="ACME" onClose={() => {}} />);
+    await waitFor(() => expect(rtl.getByRole("heading", { name: "Statements" })).toBeInTheDocument());
+    expect(rtl.queryByRole("heading", { name: "Trading" })).not.toBeInTheDocument();
   });
 });
 

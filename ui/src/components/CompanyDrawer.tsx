@@ -80,6 +80,9 @@ const SCORES: [string, string, string[]][] = [
   ["Dechow F", "dechow_f", DECHOW],
   ["Mohanram G (6/8)", "mohanram_g", MOHANRAM],
 ];
+// of the last census and price, not of a period: the API adds them when it
+// reads the snapshot
+const TRADING_FIELDS = ["avg_turnover_eur", "price_age_days"];
 // earnings backed by cash — the cash-quality preset's inputs + quality checks
 const CASH_QUALITY = [
   "ebitda_margin", "fcf_margin", "fcf_conversion", "income_quality_ratio",
@@ -518,11 +521,27 @@ function DrawerSections({ symbol, detail }: { symbol: string; detail: CompanyDet
   // row, never per cell
   const money = (label: string) => (currency ? `${label} (${currency})` : label);
   const latestOnly = [latest];
+  const trading = TRADING_FIELDS.filter((field) => typeof latest[field] === "number");
   const latestLabels = [`latest — ${String(latest.period)}`];
 
   return (
             <>
               <SynthesisBlock latest={latest} periods={periods} />
+              {trading.length > 0 && (
+                <>
+                  <h3 id="drawer-trading" tabIndex={-1}>Trading</h3>
+                  <PeriodTable periods={latestOnly} labels={["latest"]}>
+                    {trading.map((field) => (
+                      <PeriodRow
+                        key={field}
+                        label={fieldLabel(field)}
+                        periods={latestOnly}
+                        cell={(p) => <Val column={field} value={p[field]} />}
+                      />
+                    ))}
+                  </PeriodTable>
+                </>
+              )}
               <h3 id="drawer-statements" tabIndex={-1}>Statements</h3>
               <PeriodTable periods={periods} sparse={sparse}>
                 {STATEMENT_FIELDS.map((field) => (
