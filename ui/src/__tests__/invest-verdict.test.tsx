@@ -1,7 +1,8 @@
 // The invest signal — ONE deterministic tier derived from the same verdict
 // table as the family counters: a distress-model red flag vetoes alone, two
-// soft fails veto together, favorable needs a clean sheet + pass share +
-// composite gate, and thin data never gets a call.
+// soft fails veto together, favorable needs a clean sheet + 8 decidable checks +
+// pass share + composite gate and no known loss. Thin data, Financials and Real
+// Estate are not rated.
 
 import { render, screen as rtl } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -13,7 +14,7 @@ const STRONG = {
   ohlson_o: -2.0, montier_c: 1, dechow_f: 0.4,
   graham_margin_of_safety: 0.25, ncav_to_market_cap: null, peg_ratio: 0.8,
   fcf_conversion: 1.2, dividend_coverage: 2.5, rule_of_40: 0.5,
-  composite_rank: 82,
+  composite_rank: 82, net_income: 1000, sector: "Industrials",
 };
 
 describe("investVerdict", () => {
@@ -55,10 +56,47 @@ describe("investVerdict", () => {
     expect(investVerdict({ ...STRONG, composite_rank: 30 }).signal).toBe("mixed");
   });
 
-  it("thin data is never called — insufficient below five decidable checks", () => {
+  it("thin data is never called — not rated below five decidable checks", () => {
     const verdict = investVerdict({ piotroski_f: 8 });
-    expect(verdict.signal).toBe("insufficient");
+    expect(verdict.signal).toBe("not_rated");
     expect(verdict.reason).toContain("only 1 checks decidable");
+  });
+});
+
+const EIGHT_CHECKS = { ohlson_o: null, montier_c: null, dechow_f: null, peg_ratio: null };
+
+describe("what favorable asks for", () => {
+  it.each([
+    { name: "a loss last year", change: { net_income: -5 }, signal: "mixed", says: "loss-making" },
+    { name: "a loss over the last twelve months", change: { ttm_net_income: -900 }, signal: "mixed", says: "loss-making" },
+    { name: "a loss last year, a profit since", change: { net_income: -5, ttm_net_income: 900 }, signal: "mixed", says: "loss-making" },
+    { name: "zero income is not a loss", change: { net_income: 0, ttm_net_income: 0 }, signal: "favorable", says: "no red flag" },
+    { name: "an unknown income does not block", change: { net_income: null }, signal: "favorable", says: "no red flag" },
+    { name: "eight checks", change: EIGHT_CHECKS, signal: "favorable", says: "checks pass" },
+    { name: "seven checks", change: { ...EIGHT_CHECKS, beneish_m: null }, signal: "mixed", says: "favorable needs 8 checks" },
+  ])("$name → $signal", ({ change, signal, says }) => {
+    const verdict = investVerdict({ ...STRONG, ...change });
+    expect(verdict.signal).toBe(signal);
+    expect(verdict.reason).toContain(says);
+  });
+});
+
+describe("the sector", () => {
+  it.each(["Financials", "Real Estate"])("%s is not rated: the distress models are not made for it", (sector) => {
+    const verdict = investVerdict({ ...STRONG, sector, altman_z: 0.5 });
+    expect(verdict.signal).toBe("not_rated");
+    expect(verdict.reason).toContain(`the distress models are not made for ${sector.toLowerCase()}`);
+  });
+
+  it.each([
+    { change: {}, signal: "favorable" },
+    { change: { composite_rank: 30 }, signal: "mixed" },
+    { change: { altman_z: 1.2 }, signal: "unfavorable" },
+    { change: { dividend_coverage: 0.5, graham_margin_of_safety: -0.2 }, signal: "unfavorable" },
+  ])("unknown: still rated $signal, and says so", ({ change, signal }) => {
+    const verdict = investVerdict({ ...STRONG, ...change, sector: null });
+    expect(verdict.signal).toBe(signal);
+    expect(verdict.reason).toContain("sector unknown");
   });
 });
 
@@ -73,5 +111,21 @@ describe("SynthesisBlock invest badge", () => {
   it("flips to unfavorable when a distress model fires", () => {
     render(<SynthesisBlock latest={{ ...STRONG, altman_z: 1.2 }} periods={[STRONG]} />);
     expect(rtl.getByText(/Invest signal: Unfavorable/)).toBeInTheDocument();
+  });
+
+  it("a bank is not rated, and the distress models are neither counted nor flagged", () => {
+    const bank = {
+      ...STRONG, sector: "Financials",
+      altman_z: 0.5, zmijewski_score: 1, ohlson_o: null, dividend_coverage: 0.5,
+    };
+    const { container } = render(<SynthesisBlock latest={bank} periods={[bank]} />);
+    expect(rtl.getByText(/Invest signal: Not rated/)).toBeInTheDocument();
+    expect(container.querySelector(".invest-signal")?.className).toContain("invest-not_rated");
+    const solvency = rtl.getByText("Solvency & forensics").parentElement;
+    expect(solvency).toHaveTextContent("4 ✓0 ✗0 !0 — · of 4");
+    // the other checks still speak
+    const attention = [...container.querySelectorAll(".attention-list li")].map((li) => li.textContent);
+    expect(attention).toHaveLength(1);
+    expect(attention[0]).toContain("dividend not covered by earnings");
   });
 });

@@ -83,6 +83,29 @@ describe("drawer trading figures", () => {
   });
 });
 
+describe("distress models in the drawer", () => {
+  const row = {
+    period: "2025", altman_z: 0.5, altman_z_double_prime: 0.3, zmijewski_score: 1, ohlson_o: 1.5,
+    piotroski_f: 2, composite_rank: 82,
+  };
+  const failures = async (sector: string) => {
+    companyMock.mockImplementation(async () => ({ profile: { name: "Acme" }, periods: [{ ...row, sector }] }));
+    const { container, unmount } = render(<CompanyDrawer symbol="ACME" onClose={() => {}} />);
+    await waitFor(() => expect(rtl.getByText("Scores — full breakdown")).toBeInTheDocument());
+    const found = [...container.querySelectorAll("table .num-bad")].map((cell) => cell.textContent);
+    expect(container.textContent).toContain("0.500");
+    unmount();
+    return found.join(" ");
+  };
+
+  it("judges an industrial company on them, and shows a bank the figures only", async () => {
+    expect(await failures("Industrials")).toContain("0.500");
+    const bank = await failures("Financials");
+    expect(bank).not.toMatch(/0\.500|0\.300|1\.500/);
+    expect(bank).toContain("2"); // Piotroski still counts
+  });
+});
+
 describe("on-demand fetch (FR-012)", () => {
   it("an uncrawled company offers 'Fetch now' and shows the queued state", async () => {
     const { unmount } = render(<CompanyDrawer symbol="ACME" onClose={() => {}} />);
