@@ -37,6 +37,13 @@ describe("parseAppearance", () => {
 });
 
 describe("applyAppearance", () => {
+  it("stores nothing for the default", () => {
+    saveAppearance({ hue: null, textSize: 115 });
+    saveAppearance({ hue: null, textSize: 100 });
+    expect(localStorage.length).toBe(0);
+    expect(loadAppearance()).toEqual({ hue: null, textSize: 100 });
+  });
+
   it("sets the hue and the size, and takes the hue back", () => {
     applyAppearance({ hue: 195, textSize: 115 });
     expect(root.style.getPropertyValue("--hue")).toBe("195");

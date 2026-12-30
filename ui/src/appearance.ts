@@ -75,7 +75,12 @@ export function loadAppearance(): Appearance {
 
 export function saveAppearance(appearance: Appearance): void {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(appearance));
+    // the default is not a choice: nothing is stored for who never made one
+    if (appearance.hue === DEFAULT_APPEARANCE.hue && appearance.textSize === DEFAULT_APPEARANCE.textSize) {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(appearance));
+    }
   } catch {
     /* non-persistent is fine */
   }
