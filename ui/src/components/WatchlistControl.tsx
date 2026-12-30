@@ -100,6 +100,7 @@ export function WatchlistControl({ onOpen, activeDsl, rows, hrefFor }: Props) {
                 ? "No company is starred yet"
                 : "Too many companies for one screen: choose a part"
           }
+          aria-expanded={parts.length === 1 ? undefined : open}
           onClick={() => (parts.length === 1 ? run(parts[0].dsl) : toggleMenu())}
         >
           Watchlist ({entries.size.toLocaleString("en-US")})

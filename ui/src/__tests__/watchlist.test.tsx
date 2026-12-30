@@ -11,6 +11,7 @@ import { MAX_QUERY_LENGTH, parse, type InList } from "../dsl/parser";
 import {
   exportWatchlist,
   getWatchlist,
+  IMPORT_MAX_BYTES,
   importWatchlist,
   parseWatchlistFile,
   setNote,
@@ -64,6 +65,21 @@ describe("the stored list", () => {
     expect(listed()).toEqual(["A"]);
     setNote("A", "n");
     expect(stored()).toEqual([...bad, entry("A", "n")]);
+  });
+
+  it("keeps what another tab stored while this one could not write", () => {
+    const full = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    watch("A");
+    setNote("A", "mine");
+    expect(importWatchlist([entry("A", "theirs"), entry("C")])).toEqual({ added: 1, noted: 0, kept: 1 });
+    expect(getWatchlist().persisted).toBe(false);
+    full.mockRestore();
+    store(entry("B", "other tab"));
+    watch("D");
+    expect(getWatchlist().persisted).toBe(true);
+    expect(stored().map((e) => [e.symbol, e.note])).toEqual([["B", "other tab"], ["A", "mine"], ["C", ""], ["D", ""]]);
   });
 
   it("changes what another tab stored, not what this one last read", () => {
@@ -130,8 +146,15 @@ describe("export and import", () => {
     expect(parseWatchlistFile(exportWatchlist())).toEqual(entries);
   });
 
+  it("exports no file that is too large to import", async () => {
+    // about what a browser stores for one site: 5 million characters
+    store(...Array.from({ length: 9000 }, (_, i) => entry(`SYM${i}`, "株".repeat(500))));
+    expect(new Blob([exportWatchlist()]).size).toBeLessThanOrEqual(IMPORT_MAX_BYTES);
+  });
+
   it.each([
     ["not JSON", "{"],
+    ["a symbol no address can hold", file([entry("A\ud800")])],
     ["null", "null"],
     ["a bare list", "[]"],
     ["another kind", JSON.stringify({ kind: "x", version: 1, companies: [] })],
@@ -212,7 +235,9 @@ describe("in the screener", () => {
     mockApi();
     render(<App />);
     await star("AIR.PA");
+    expect(await control(0)).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(await control(0));
+    expect(await control(0)).toHaveAttribute("aria-expanded", "true");
     expect(rtl.getByText(/No company yet/)).toBeInTheDocument();
     expect(rtl.getByRole("button", { name: "Export (JSON)" })).toBeDisabled();
     expect(queries.length).toBe(1);
@@ -246,6 +271,17 @@ describe("in the screener", () => {
     expect(rtl.getByRole("link", { name: "GONE" })).toHaveAttribute("href", expect.stringContaining("#/company/GONE"));
   });
 
+  it("opens a list whose stored text holds half a character", async () => {
+    store(entry("AIR.PA"), entry("A\ud800"));
+    mockApi([{ symbol: "AIR.PA" }]);
+    render(<App />);
+    await star("AIR.PA");
+    fireEvent.click(await rtl.findByRole("button", { name: /^Watchlist \(/ }));
+    await waitFor(() => expect(queries.length).toBe(2));
+    await waitFor(() => expect(window.location.hash).toContain("symbol"));
+    expect(await control(1)).toBeInTheDocument();
+  });
+
   it("follows another tab", async () => {
     mockApi();
     render(<App />);
@@ -275,7 +311,7 @@ describe("in the screener", () => {
     choose(file([entry("A"), entry("B")]));
     expect(await rtl.findByText("2 companies added.")).toBeInTheDocument();
     expect(await control(2)).toBeInTheDocument();
-    choose(" ".repeat(1_000_001));
+    choose(" ".repeat(IMPORT_MAX_BYTES + 1));
     expect(await rtl.findByRole("alert")).toHaveTextContent("too large");
   });
 });

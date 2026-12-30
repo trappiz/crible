@@ -9,7 +9,9 @@ import { MAX_QUERY_LENGTH, quote } from "./dsl/parser";
 export const WATCHLIST_KEY = "crible.watchlist";
 export const NOTE_MAX = 500;
 const SYMBOL_MAX = 64;
-export const IMPORT_MAX_BYTES = 1_000_000;
+/** more than the export of the longest list a browser stores (about 5 million
+ *  characters, up to 3 bytes each): no list is exported that cannot come back */
+export const IMPORT_MAX_BYTES = 20_000_000;
 const FILE_KIND = "crible-watchlist";
 const FILE_VERSION = 1;
 
@@ -27,10 +29,11 @@ export interface Watchlist {
   persisted: boolean;
 }
 
+// half a surrogate pair cannot be written in an address: encodeURIComponent throws
 function isSymbol(value: unknown): value is string {
   return (
     typeof value === "string" && value !== "" && value.length <= SYMBOL_MAX &&
-    value === value.trim() && !/\p{Cc}/u.test(value)
+    value === value.trim() && !/[\p{Cc}\p{Cs}]/u.test(value)
   );
 }
 
@@ -70,6 +73,9 @@ function toState(all: readonly unknown[], persisted: boolean): State {
 let state = toState([], true);
 /** the stored text `state` was read from */
 let raw: string | null = null;
+type Change = (all: readonly unknown[]) => readonly unknown[];
+/** the changes that are only on this page, made again on what is stored by then */
+let pending: Change[] = [];
 /** removed on this page: starring it again gives its day and note back */
 const removed = new Map<string, WatchEntry>();
 const listeners = new Set<() => void>();
@@ -99,15 +105,21 @@ function refresh(): State {
 }
 
 // from what is stored now: another tab may have changed it since
-function update(change: (all: readonly unknown[]) => readonly unknown[]): void {
+function update(change: Change): void {
   const before = refresh().all;
-  const next = change(before);
+  let next = change(before);
   if (next === before) return;
-  const text = JSON.stringify(next);
+  pending.push(change);
   let persisted = true;
   try {
+    if (pending.length > 1) {
+      const stored = parseStored(localStorage.getItem(WATCHLIST_KEY));
+      next = pending.reduce<readonly unknown[]>((all, again) => again(all), stored);
+    }
+    const text = JSON.stringify(next);
     localStorage.setItem(WATCHLIST_KEY, text);
     raw = text;
+    pending = [];
   } catch {
     persisted = false;
   }
@@ -145,10 +157,8 @@ const symbolOf = (entry: unknown): unknown => (entry as Partial<WatchEntry> | nu
 
 export function watch(symbol: string): void {
   if (!isSymbol(symbol)) return;
-  update((all) => {
-    if (all.some((entry) => isEntry(entry) && entry.symbol === symbol)) return all;
-    return [...all, removed.get(symbol) ?? { symbol, added: today(), note: "" }];
-  });
+  const added = removed.get(symbol) ?? { symbol, added: today(), note: "" };
+  update((all) => (all.some((entry) => isEntry(entry) && entry.symbol === symbol) ? all : [...all, added]));
   removed.delete(symbol);
 }
 
@@ -229,8 +239,10 @@ export function parseWatchlistFile(text: string): WatchEntry[] {
 /** Adds what is not listed yet. A company already listed keeps its day and its
  *  note; an empty note takes the one of the file. */
 export function importWatchlist(incoming: readonly WatchEntry[]): { added: number; noted: number; kept: number } {
-  const count = { added: 0, noted: 0, kept: 0 };
+  let count = { added: 0, noted: 0, kept: 0 };
   update((all) => {
+    // counted anew when the change is made again
+    count = { added: 0, noted: 0, kept: 0 };
     const bySymbol = new Map(incoming.map((entry) => [entry.symbol, entry]));
     const next = all.map((entry) => {
       if (!isEntry(entry)) return entry;
