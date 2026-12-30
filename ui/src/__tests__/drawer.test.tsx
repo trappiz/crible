@@ -68,12 +68,13 @@ describe("drawer trading figures", () => {
   });
 
   it("shows those the API has, and no section without any", async () => {
-    companyMock.mockImplementation(withFigures({ avg_turnover_eur: 52000, price_age_days: null }));
+    companyMock.mockImplementation(withFigures({ avg_turnover_eur: 52000, price_age_days: null, short_interest: 0.0336 }));
     const { unmount } = render(<CompanyDrawer symbol="ACME" onClose={() => {}} />);
     await waitFor(() => expect(rtl.getByRole("heading", { name: "Trading" })).toBeInTheDocument());
     const row = rtl.getByText("Avg daily turnover (EUR, 30d)");
     // the census can be weeks old
     expect(within(row.closest("table")!).getByRole("columnheader", { name: "latest" })).toBeInTheDocument();
+    expect(rtl.getByText("Reported short positions (Sweden)")).toBeInTheDocument();
     expect(rtl.queryByText("Price age (days)")).not.toBeInTheDocument();
     unmount();
     companyMock.mockImplementation(withFigures({}));

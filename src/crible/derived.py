@@ -3,9 +3,10 @@
 A self-hosted instance often runs on the published dataset, which another
 machine computed: a column added to the compute would not be in it. These are
 joined to the latest row of a listing, for the API, the CLI and the MCP server.
+The Swedish ones need a register this machine fetched (``crible fetch-fi``).
 ``price_age_days`` needs the snapshot alone. ``avg_turnover_eur`` needs the cap
 census too, which the light dataset does not have. The hosted site reads the
-parquet files in the browser and has neither. A snapshot that has a column of
+parquet files in the browser and has none. A snapshot that has a column of
 the same name keeps its own.
 
 To add one: name it in DERIVED_FIELDS, the snapshot columns it reads in INPUTS,
@@ -19,9 +20,11 @@ from pathlib import Path
 
 import pandas as pd
 
-DERIVED_FIELDS = ("price_age_days", "avg_turnover_eur")
-INPUTS = ("symbol", "price_asof")
-FILES = ("caps/tradingview.parquet", "mirror/fx/rates.json")
+from crible.finansinspektionen import FI_COLUMNS, REGISTER_FILE, load_register
+
+DERIVED_FIELDS = ("price_age_days", "avg_turnover_eur", *FI_COLUMNS)
+INPUTS = ("symbol", "price_asof", "isin", "company_group")
+FILES = ("caps/tradingview.parquet", "mirror/fx/rates.json", REGISTER_FILE)
 
 
 def stamp(data_dir: Path | str) -> tuple:
@@ -35,6 +38,16 @@ def stamp(data_dir: Path | str) -> tuple:
         return stat.st_mtime_ns, stat.st_size
 
     return date.today().isoformat(), *(version(Path(data_dir) / name) for name in FILES)
+
+
+def _isins(rows: pd.DataFrame) -> pd.Series:
+    """The ISIN of each row. ``company_group`` is that of the cap census where
+    the universe has none, or "sym:" + symbol, which no register has."""
+    isins = pd.Series(None, index=rows.index, dtype=object)
+    for column in ("isin", "company_group"):
+        if column in rows:
+            isins = isins.where(isins.notna(), rows[column])
+    return isins
 
 
 def derive(rows: pd.DataFrame, data_dir: Path | str, today: date | None = None) -> pd.DataFrame:
@@ -51,6 +64,10 @@ def derive(rows: pd.DataFrame, data_dir: Path | str, today: date | None = None) 
     traded = turnover(data_dir)
     if traded.notna().any():
         out["avg_turnover_eur"] = rows["symbol"].map(traded).astype(float)
+    register = load_register(data_dir, today).set_index("isin")
+    for column in FI_COLUMNS:
+        if register[column].notna().any():
+            out[column] = _isins(rows).map(register[column]).astype(float)
     return out
 
 

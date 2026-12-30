@@ -207,7 +207,7 @@ straight onto a Synology NAS, Unraid, or any Docker host:
 
 ## Surfaces
 
-- **CLI** — `crible screen`, `export`, `presets`, `status`, `ingest`, `compute`. A company listed
+- **CLI** — `crible screen`, `export`, `presets`, `status`, `ingest`, `compute`, `fetch-fi`. A company listed
   on several exchanges has one row per listing; `--listings main` keeps
   [its main one](docs/INDICATORS.md#main-listing), which is what the SPA shows until
   « All listings » is ticked (`"listings": "main"` in the API, which also defaults to all).
