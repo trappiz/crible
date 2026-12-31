@@ -451,9 +451,9 @@ describe("status observatory", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string) => {
-        // the merged page also fetches /api/providers — only count status polls
-        if (String(url) === "/api/providers") {
-          return { ok: true, status: 200, json: async () => [] };
+        // the page also asks who is signed in — only count status polls
+        if (String(url) !== "/api/status") {
+          return { ok: false, status: 404, json: async () => ({}) };
         }
         calls += 1;
         return {
