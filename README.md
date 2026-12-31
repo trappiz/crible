@@ -213,9 +213,9 @@ straight onto a Synology NAS, Unraid, or any Docker host:
 helm install crible oci://ghcr.io/maxgfr/charts/crible --namespace crible --create-namespace
 ```
 
-It starts from the published dataset and updates it every night. Ingress, crawling it yourself, your
-own colours and every other setting are in the [chart's README](charts/crible/README.md). The same
-warning goes for a cluster: crible has no login, so keep it private.
+It starts from the published dataset and updates it every night. Ingress, crawling it yourself, sign-in,
+your own colours and every other setting are in the [chart's README](charts/crible/README.md). The same
+warning goes for a cluster: without the sign-in, keep it private.
 
 ## Surfaces
 

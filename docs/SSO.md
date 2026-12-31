@@ -31,6 +31,9 @@ https://crible.example.com/auth/callback
 If a value is missing or wrong, crible does not start, and the last line of its log says what to
 fix. It never starts open by mistake.
 
+On Kubernetes, the Helm chart has a value for each of these settings:
+[Sign-in in the chart's README](../charts/crible/README.md#sign-in-with-pocket-id-or-another-provider).
+
 ## Variables
 
 An empty value counts as not set.

@@ -1,0 +1,16 @@
+# people sign in first
+ingress:
+  enabled: true
+  hosts:
+    - host: crible.example.com
+  tls:
+    - secretName: crible-tls
+      hosts: [crible.example.com]
+oidc:
+  enabled: true
+  issuer: https://id.example.com
+  clientId: 3f1c9a52-crible
+  allowedEmails: [you@example.com, Someone.Else@example.com]
+  allowedGroups: [family, crible users]
+  sessionHours: 48
+  existingSecret: crible-oidc
