@@ -1,0 +1,200 @@
+{{- include "crible.validate" . }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "crible.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "crible.labels" . | nindent 4 }}
+    app.kubernetes.io/component: app
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  # the first start downloads the dataset: ten minutes, the default, may not do
+  progressDeadlineSeconds: 3600
+  # a ReadWriteOnce volume has to be let go of before the next pod mounts it
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "crible.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "crible.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- if or .Values.podAnnotations .Values.ui.customCss }}
+      annotations:
+        {{- with .Values.ui.customCss }}
+        # new colours restart the pod
+        checksum/custom-css: {{ sha256sum . }}
+        {{- end }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- end }}
+    spec:
+      {{- include "crible.podSpec" . | nindent 6 }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # the crawler ends the step it is in, then saves its request budget
+      terminationGracePeriodSeconds: {{ ternary 60 30 .Values.ingest.enabled }}
+      {{- if or .Values.bootstrap.enabled .Values.ui.customCss }}
+      initContainers:
+        {{- if .Values.bootstrap.enabled }}
+        - name: bootstrap
+          {{- include "crible.container" . | nindent 10 }}
+          command:
+            - sh
+            - -ec
+            - |
+              # any crible command first finishes a restore that was cut short
+              crible presets > /dev/null
+              cd /data
+              # `crible bootstrap` refuses a volume that holds any of these
+              for store in raw snapshot universe.parquet prices-latest.parquet prices events caps issuers.parquet; do
+                if [ -e "$store" ] && [ -n "$(find -L "$store" -type f -print -quit)" ]; then
+                  echo "/data already holds a dataset ($store), nothing to restore"
+                  exit 0
+                fi
+              done
+              exec crible bootstrap{{ if .Values.bootstrap.light }} --light{{ end }}
+          {{- with include "crible.datasetEnv" . | fromJsonArray }}
+          env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with include "crible.envFrom" . }}
+          {{- . | nindent 10 }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.bootstrap.resources | nindent 12 }}
+          volumeMounts:
+            {{- include "crible.volumeMounts" . | nindent 12 }}
+        {{- end }}
+        {{- with .Values.ui.customCss }}
+        # a copy of the built UI that also loads custom.css, after its own styles
+        - name: custom-css
+          {{- include "crible.container" $ | nindent 10 }}
+          command:
+            - sh
+            - -ec
+            - |
+              cp -r /app/ui/dist/. /ui/
+              cp /custom-css/custom.css /ui/custom.css
+              sed -i 's#</head>#<link rel="stylesheet" href="/custom.css?v={{ sha256sum . | trunc 8 }}"></head>#' /ui/index.html
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: ui
+              mountPath: /ui
+            - name: custom-css
+              mountPath: /custom-css
+              readOnly: true
+        {{- end }}
+      {{- end }}
+      containers:
+        - name: api
+          {{- include "crible.container" . | nindent 10 }}
+          {{- if or .Values.ui.customCss .Values.extraEnv }}
+          env:
+            {{- if .Values.ui.customCss }}
+            - name: CRIBLE_UI_DIST
+              value: /ui
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- end }}
+          {{- with include "crible.envFrom" . }}
+          {{- . | nindent 10 }}
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: 8000
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            {{- include "crible.volumeMounts" . | nindent 12 }}
+            {{- if .Values.ui.customCss }}
+            - name: ui
+              mountPath: /ui
+              readOnly: true
+            {{- end }}
+        {{- with .Values.ingest }}
+        {{- if .enabled }}
+        - name: ingest
+          {{- include "crible.container" $ | nindent 10 }}
+          command: ["crible", "ingest", "--loop"]
+          env:
+            - name: CRIBLE_BUDGET_PER_HOUR
+              value: {{ int64 .budgetPerHour | quote }}
+            - name: CRIBLE_COMPUTE_WORKERS
+              value: {{ int64 .computeWorkers | quote }}
+            {{- with .secUserAgent }}
+            - name: CRIBLE_SEC_USER_AGENT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if .edgarBulk }}
+            - name: CRIBLE_EDGAR_BULK
+              value: "1"
+            {{- end }}
+            {{- with concat $.Values.extraEnv .env }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with include "crible.envFrom" $ }}
+          {{- . | nindent 10 }}
+          {{- end }}
+          # The heartbeat docker-compose.yml looks at. Not a startupProbe: the
+          # pod would get no request until the first crawl is over. The first
+          # check waits as long, for the file may be from before a long stop
+          livenessProbe:
+            exec:
+              command:
+                - python
+                - -c
+                - "import os,pathlib,sys,time; p=pathlib.Path(os.environ.get('CRIBLE_DATA_DIR','/data'))/'status.json'; sys.exit(0 if p.is_file() and time.time()-p.stat().st_mtime < {{ int64 .heartbeatMaxAgeSeconds }} else 1)"
+            initialDelaySeconds: {{ int64 .heartbeatMaxAgeSeconds }}
+            periodSeconds: 60
+            timeoutSeconds: 10
+            failureThreshold: 3
+          resources:
+            {{- toYaml .resources | nindent 12 }}
+          volumeMounts:
+            {{- include "crible.volumeMounts" $ | nindent 12 }}
+        {{- end }}
+        {{- end }}
+      volumes:
+        {{- include "crible.volumes" . | nindent 8 }}
+        {{- if .Values.ui.customCss }}
+        - name: ui
+          emptyDir: {}
+        - name: custom-css
+          configMap:
+            name: {{ include "crible.fullname" . }}-custom-css
+        {{- end }}

@@ -1,0 +1,12 @@
+# crawl it yourself
+sync:
+  enabled: false
+ingest:
+  enabled: true
+  budgetPerHour: 200
+  secUserAgent: crible-ci ci@example.com
+  edgarBulk: true
+  computeWorkers: 2
+  env:
+    - name: CRIBLE_BOOTSTRAP_SAMPLE
+      value: MC.PA,AIR.PA

@@ -1,0 +1,35 @@
+{{- $name := include "crible.fullname" . -}}
+crible {{ .Chart.AppVersion }} is installed.
+
+{{ if .Values.ingress.enabled -}}
+Open it at:
+{{- range .Values.ingress.hosts }}
+  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}
+{{- end }}
+{{- else -}}
+Open it at http://localhost:8000 after:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ $name }} 8000:{{ int64 .Values.service.port }}
+{{- end }}
+
+WARNING: crible has no login. Anyone who reaches this address can use it: keep
+it on a private network, or put a proxy that asks for a login in front of it.
+{{- if .Values.bootstrap.enabled }}
+
+The first start downloads the published dataset ({{ if .Values.bootstrap.light }}170 MB{{ else }}2 GB{{ end }}) before the app answers.
+Follow it with:
+  kubectl -n {{ .Release.Namespace }} logs -f deploy/{{ $name }} -c bootstrap
+{{- end }}
+{{- if .Values.sync.enabled }}
+{{- $sync := include "crible.cronJobName" (dict "root" . "name" "sync") }}
+
+The dataset is replaced on this schedule: {{ .Values.sync.schedule }} ({{ .Values.sync.timeZone }}).
+To do it now:
+  kubectl -n {{ .Release.Namespace }} create job --from=cronjob/{{ $sync }} {{ $sync }}-manual
+{{- else if not .Values.ingest.enabled }}
+
+Nothing keeps the data fresh: sync.enabled and ingest.enabled are both off.
+{{- end }}
+{{- if not .Values.persistence.enabled }}
+
+persistence.enabled is off: the data goes away with the pod.
+{{- end }}

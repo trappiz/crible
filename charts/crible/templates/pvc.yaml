@@ -1,0 +1,31 @@
+{{- with .Values.persistence }}
+{{- if and .enabled (not .existingClaim) }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "crible.fullname" $ }}-data
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "crible.labels" $ | nindent 4 }}
+  {{- if or .keep .annotations }}
+  annotations:
+    {{- if .keep }}
+    helm.sh/resource-policy: keep
+    {{- end }}
+    {{- with .annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- end }}
+spec:
+  accessModes:
+    {{- toYaml .accessModes | nindent 4 }}
+  {{- if eq .storageClass "-" }}
+  storageClassName: ""
+  {{- else if .storageClass }}
+  storageClassName: {{ .storageClass }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .size }}
+{{- end }}
+{{- end }}

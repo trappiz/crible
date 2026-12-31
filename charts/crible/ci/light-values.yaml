@@ -1,0 +1,14 @@
+# the small dataset, behind an ingress
+bootstrap:
+  light: true
+  repo: someone/crible
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+  hosts:
+    - host: crible.example.com
+  tls:
+    - secretName: crible-tls
+      hosts: [crible.example.com]

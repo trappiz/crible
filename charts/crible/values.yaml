@@ -1,0 +1,149 @@
+# Every value is described in README.md, next to this file.
+
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  repository: ghcr.io/maxgfr/crible
+  # empty = v<appVersion>, the version this chart was released with
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# First start only: restore the published dataset when the volume holds none
+bootstrap:
+  enabled: true
+  # GitHub repository that publishes the dataset (owner/name), empty = the one
+  # the image knows. The sync uses it too
+  repo: ""
+  # the snapshot only: 170 MB instead of 2 GB, enough for every screen, but no
+  # price charts and no crawling. The sync uses it too
+  light: false
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 2Gi
+
+# Every night: replace the dataset with the one published that night.
+# Either this or ingest, not both
+sync:
+  enabled: true
+  # the published dataset is built from 23:47 UTC, in about four hours
+  schedule: "0 6 * * *"
+  timeZone: Etc/UTC
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 2Gi
+
+# Crawl the sources yourself, all day long, next to the API.
+# Needs sync.enabled=false: the sync would replace what was crawled
+ingest:
+  enabled: false
+  # requests to Yahoo per hour
+  budgetPerHour: 330
+  # name and contact email sent to the SEC, e.g. "my-crible me@example.com"
+  secUserAgent: ""
+  # all US statements in one weekly download of about 1.4 GB
+  edgarBulk: false
+  # processes a full compute is shared out to, about 1 GB of memory each
+  computeWorkers: 1
+  # restarted when it gave no sign of life for this long
+  heartbeatMaxAgeSeconds: 7200
+  env: []
+  resources:
+    requests:
+      cpu: 100m
+      memory: 1Gi
+    limits:
+      memory: 4Gi
+
+# Any other crible command on a schedule, on the same data. Example:
+#   cronJobs:
+#     strong:
+#       schedule: "30 7 * * 1-5"
+#       args: [export, --preset, piotroski-strong, --out, /data/strong.csv]
+cronJobs: {}
+
+persistence:
+  # false = the data goes away with the pod
+  enabled: true
+  # use this claim instead of creating one
+  existingClaim: ""
+  # empty = the default class of the cluster, "-" = no class
+  storageClass: ""
+  # the dataset takes 4.5 GB, and a sync needs 7 GB more while it runs
+  size: 20Gi
+  accessModes:
+    - ReadWriteOnce
+  annotations: {}
+  # keep the volume claim on `helm uninstall`
+  keep: true
+
+ui:
+  # CSS loaded after crible's own
+  customCss: ""
+
+service:
+  type: ClusterIP
+  port: 80
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts: []
+  #  - host: crible.example.com
+  #    paths:
+  #      - path: /
+  #        pathType: Prefix
+  tls: []
+  #  - secretName: crible-tls
+  #    hosts:
+  #      - crible.example.com
+
+# The API. The first screen of the full dataset peaks at about 2.2 GB: a lower
+# limit gets the container killed
+resources:
+  requests:
+    cpu: 50m
+    memory: 512Mi
+  limits:
+    memory: 3Gi
+
+# On every crible container: API, ingest, bootstrap, sync and cronJobs
+extraEnv: []
+envFrom: []
+extraVolumes: []
+extraVolumeMounts: []
+
+# On the app's pod only
+podAnnotations: {}
+podLabels: {}
+affinity: {}
+
+# On every pod
+nodeSelector: {}
+tolerations: []
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  runAsGroup: 1000
+  fsGroup: 1000
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
