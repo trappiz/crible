@@ -86,9 +86,10 @@ green `ci` run on `main`, python-semantic-release reads the conventional commits
 since the last `vX.Y.Z` tag and decides the bump — `feat` → minor, `fix`/`perf` →
 patch, `docs`/`ci`/`chore`/`refactor`/`test` → no release (while the project is
 0.x, breaking changes also bump the minor: `major_on_zero = false`). A release
-bumps `pyproject.toml` + `crible.__version__` (`chore(release): vX.Y.Z` commit),
+bumps `pyproject.toml` + `crible.__version__` + `Chart.yaml` (`chore(release): vX.Y.Z` commit),
 tags, publishes a GitHub Release with generated notes and pushes the multi-arch
-image to `ghcr.io/maxgfr/crible` (`:vX.Y.Z` + `:latest`). Nothing to do by hand —
+image to `ghcr.io/maxgfr/crible` (`:vX.Y.Z` + `:latest`), then the Helm chart
+(`charts/crible`, same version) to `oci://ghcr.io/maxgfr/charts`. Nothing to do by hand —
 your commit type IS the release decision. Only the head of `main` is released, once
 its own `ci` run is green, and `:latest` / `:main` never go back to an older commit.
 

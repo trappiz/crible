@@ -20,6 +20,7 @@ ui/dist
 ui/tsconfig.tsbuildinfo
 tests
 docs
+charts
 .env
 Dockerfile
 docker-compose.yml

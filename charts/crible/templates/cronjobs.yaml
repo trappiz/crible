@@ -1,0 +1,16 @@
+{{- with .Values.sync }}
+{{- if .enabled }}
+{{- $args := ternary (list "bootstrap" "--light") (list "bootstrap" "--force") $.Values.bootstrap.light }}
+{{- $env := include "crible.datasetEnv" $ | fromJsonArray }}
+---
+{{ include "crible.cronJob" (dict "root" $ "name" "sync" "schedule" .schedule "timeZone" .timeZone "args" $args "env" $env "resources" .resources "backoffLimit" 2 "activeDeadlineSeconds" 7200) }}
+{{- end }}
+{{- end }}
+{{- range $name, $job := .Values.cronJobs }}
+{{- if dig "enabled" true $job }}
+{{- $env := include "crible.env" (list $.Values.extraEnv $job.env) | fromJsonArray }}
+---
+# no second try: a command that failed halfway may have done half its work
+{{ include "crible.cronJob" (dict "root" $ "name" $name "schedule" $job.schedule "timeZone" ($job.timeZone | default "Etc/UTC") "args" $job.args "env" $env "resources" ($job.resources | default $.Values.resources) "backoffLimit" 0 "activeDeadlineSeconds" ($job.activeDeadlineSeconds | default 14400)) }}
+{{- end }}
+{{- end }}

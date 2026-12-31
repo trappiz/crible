@@ -208,6 +208,16 @@ straight onto a Synology NAS, Unraid, or any Docker host:
 > (OWASP A05.) To make people sign in first, set up [single sign-on](docs/SSO.md) with your own
 > OpenID Connect provider (Pocket-ID, Authelia, Authentik, Keycloak), and keep https in front.
 
+### Kubernetes (Helm)
+
+```bash
+helm install crible oci://ghcr.io/maxgfr/charts/crible --namespace crible --create-namespace
+```
+
+It starts from the published dataset and updates it every night. Ingress, crawling it yourself, your
+own colours and every other setting are in the [chart's README](charts/crible/README.md). The same
+warning goes for a cluster: crible has no login, so keep it private.
+
 ## Surfaces
 
 - **CLI** — `crible screen`, `alert`, `export`, `presets`, `status`, `ingest`, `compute`, `fetch-fi`. A company listed

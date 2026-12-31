@@ -182,6 +182,7 @@ FOLLOW = {
     ("pages.yml", "deploy"): None,  # skipped with the job it needs
     ("release.yml", "cli"): "needs.version.outputs.released == 'true'",
     ("release.yml", "docker"): "needs.version.outputs.released == 'true'",
+    ("release.yml", "chart"): "needs.version.outputs.released == 'true'",
 }
 # images are published everywhere, or by hand
 ALWAYS = {("release.yml", "docker-main"), ("branch-image.yml", "docker")}
@@ -202,7 +203,8 @@ def test_every_publishing_job_has_its_switch() -> None:
         assert "github.event_name == 'workflow_dispatch'" in condition  # the button always works
     for (file, name), condition in FOLLOW.items():
         job = WORKFLOWS[file]["jobs"][name]
-        assert job["needs"] in {n for f, n in SWITCHED if f == file}
+        needs = [job["needs"]] if isinstance(job["needs"], str) else job["needs"]
+        assert {n for f, n in SWITCHED if f == file} & set(needs)
         assert condition is None or condition in _flat(job["if"])
         if condition is None:
             assert "if" not in job
@@ -239,6 +241,8 @@ def test_no_owner_is_written_in_a_workflow() -> None:
         for file, workflow in WORKFLOWS.items()
         for text in _strings(workflow)
         if re.search(r"maxgfr|maxgolfier|trappiz|ghcr\.io", text, re.IGNORECASE)
+        # charts go to ghcr.io, to the account the repository belongs to
+        and '"oci://ghcr.io/$owner/charts"' not in text
     )
     assert found == [
         ("pages.yml", "${{ vars.CRIBLE_SITE_URL || (github.repository != 'maxgfr/crible' && steps.pages.outputs.base_url) || '' }}"),

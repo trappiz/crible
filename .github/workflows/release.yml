@@ -9,6 +9,7 @@
 # Every green push to main also publishes `main` + `sha-<short>` + `latest`
 # (job docker-main), so the image is always current. When that push cuts a
 # release, the docker job owns `latest` (the bumped commit) instead.
+# The Helm chart of a release (job chart) follows its image.
 # A release is cut only from the commit whose ci run started this workflow,
 # while it is the head of main (scripts/release-eligible.sh), and `main` and
 # `latest` never go back to an older commit (scripts/docker-tag-forward.sh):
@@ -170,6 +171,30 @@ jobs:
             org.opencontainers.image.version=${{ needs.version.outputs.version }}
             org.opencontainers.image.revision=${{ steps.rev.outputs.sha }}
             org.opencontainers.image.licenses=MIT
+
+  # The Helm chart, once the image it runs is there. A fork's chart runs the
+  # fork's image (scripts/package-chart.sh), also one on another registry.
+  chart:
+    needs: [version, docker]
+    if: needs.version.outputs.released == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.version.outputs.tag }}
+      - name: Package the chart
+        env:
+          CRIBLE_IMAGE: ${{ needs.docker.outputs.image }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: bash scripts/package-chart.sh "$VERSION" "$GITHUB_REPOSITORY" dist
+      - name: Push the chart
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          echo "$GH_TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          owner="$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
+          helm push "dist/crible-$VERSION.tgz" "oci://ghcr.io/$owner/charts"
 
   # in a fork as well: with releases off, `version` is skipped, !cancelled() lets
   # this job run, and `latest` is its own

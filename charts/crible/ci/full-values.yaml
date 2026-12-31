@@ -1,0 +1,62 @@
+# everything else at once
+image:
+  tag: main
+  pullPolicy: Always
+imagePullSecrets:
+  - name: registry
+cronJobs:
+  strong:
+    schedule: "30 7 * * 1-5"
+    timeZone: Europe/Paris
+    args: [export, --preset, piotroski-strong, --out, /data/strong.csv]
+    env:
+      - name: JOB
+        value: strong
+    resources:
+      limits:
+        memory: 2Gi
+  "off":
+    enabled: false
+    schedule: "@daily"
+    args: [status]
+persistence:
+  storageClass: fast
+  annotations:
+    example.com/backup: "true"
+ui:
+  customCss: |
+    :root {
+      --color-primary: oklch(0.77 0.12 195);
+    }
+extraEnv:
+  - name: HTTPS_PROXY
+    value: http://proxy.example.com:3128
+envFrom:
+  - secretRef:
+      name: crible-env
+extraVolumes:
+  - name: extra
+    configMap:
+      name: extra
+extraVolumeMounts:
+  - name: extra
+    mountPath: /extra
+    readOnly: true
+podAnnotations:
+  example.com/a: b
+podLabels:
+  example.com/team: data
+nodeSelector:
+  kubernetes.io/arch: arm64
+tolerations:
+  - key: storage
+    operator: Exists
+affinity:
+  nodeAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 1
+        preference:
+          matchExpressions:
+            - key: kubernetes.io/hostname
+              operator: In
+              values: [nas]

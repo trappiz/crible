@@ -130,4 +130,4 @@ def test_a_release_is_built_from_its_tag() -> None:
         if step.get("uses", "").startswith("actions/checkout@")
     ]
     tags = [ref for ref in refs if "TAG" in ref or "tag" in ref]
-    assert len(tags) == 2 and all(ref.startswith("refs/tags/${{ ") for ref in tags)
+    assert len(tags) == 3 and all(ref.startswith("refs/tags/${{ ") for ref in tags)

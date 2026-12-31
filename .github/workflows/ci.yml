@@ -57,6 +57,24 @@ jobs:
         env:
           VITE_DATA_MODE: static
 
+  # helm comes with the runner. tests/test_helm_chart.py, in the python job,
+  # looks at what is rendered
+  chart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Lint and render the chart, with its defaults and with each value set
+        run: |
+          set -euo pipefail
+          helm lint --strict charts/crible
+          helm template crible charts/crible > /dev/null
+          for values in charts/crible/ci/*-values.yaml; do
+            helm lint --strict charts/crible --values "$values"
+            helm template crible charts/crible --values "$values" > /dev/null
+          done
+      - name: Package it like a release does
+        run: bash scripts/package-chart.sh 0.0.1 "$GITHUB_REPOSITORY" "$RUNNER_TEMP/dist"
+
   docker:
     runs-on: ubuntu-latest
     steps:

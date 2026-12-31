@@ -1,0 +1,18 @@
+apiVersion: v2
+name: crible
+description: Self-hosted fundamental stock screener, zero API keys
+type: application
+# both are stamped by the release, like pyproject.toml ([tool.semantic_release])
+version: 0.22.3
+appVersion: "0.22.3"
+# spec.timeZone of a CronJob is stable since 1.27
+kubeVersion: ">=1.27.0-0"
+home: https://github.com/maxgfr/crible
+sources:
+  - https://github.com/maxgfr/crible
+icon: https://crible.maxgfr.fr/icon.svg
+keywords:
+  - stocks
+  - screener
+  - finance
+  - self-hosted

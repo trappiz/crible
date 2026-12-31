@@ -15,6 +15,7 @@ All of crible's documentation lives here. The repo root keeps only `README.md`
 
 - **[SSO.md](SSO.md)** — optional single sign-on with OpenID Connect (Pocket-ID, Authelia,
   Authentik, Keycloak): off by default, how to turn it on, what it does not cover.
+- **[Helm chart](../charts/crible/README.md)**: crible on Kubernetes, with every setting and examples.
 
 ## Product & design
 
