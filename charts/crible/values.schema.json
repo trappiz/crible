@@ -310,6 +310,61 @@
         }
       }
     },
+    "oidc": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "issuer": {
+          "type": "string",
+          "pattern": "^(https?://[^\\s/?#][^\\s?#]*)?$"
+        },
+        "clientId": {
+          "type": "string",
+          "pattern": "^\\S*$"
+        },
+        "publicUrl": {
+          "type": "string",
+          "pattern": "^(https?://[^\\s/?#@][^\\s?#@]*)?$"
+        },
+        "scopes": {
+          "type": "string",
+          "pattern": "^$|(^|\\s)openid(\\s|$)"
+        },
+        "allowedEmails": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[^\\s,]+@[^\\s,]+$"
+          }
+        },
+        "allowedGroups": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[^\\s,]([^,]*[^\\s,])?$"
+          }
+        },
+        "sessionHours": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8760
+        },
+        "existingSecret": {
+          "type": "string"
+        },
+        "clientSecretKey": {
+          "type": "string",
+          "pattern": "^[-._a-zA-Z0-9]*$"
+        },
+        "sessionSecretKey": {
+          "type": "string",
+          "pattern": "^[-._a-zA-Z0-9]*$"
+        }
+      }
+    },
     "resources": {
       "$ref": "#/$defs/resources"
     },

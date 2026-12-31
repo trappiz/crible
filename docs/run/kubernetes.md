@@ -91,14 +91,41 @@ If your fork makes [releases](../FORKING.md#everything), it publishes its own ch
 
 ## Ask for a sign-in
 
-Without it, everybody who can open the address can use crible. The chart has settings for it, with an example, in [its
-README](../../charts/crible/README.md). [Single sign-on](../SSO.md) explains what they mean and how to prepare your
-provider, Pocket-ID for example.
+Without it, everybody who can open the address can use crible. The chart has settings for it, under `oidc`. With
+Pocket-ID, or another provider:
 
-- crible must have an https address: the one of your ingress. It is also the address you give to the provider, followed by
-  `/auth/callback`.
-- Keep the client secret and the session secret in a Secret, not in the values or in git.
-- Do set the session secret. Without it, everyone has to sign in again after each restart of the pod.
+1. Add crible there as a client. The callback address is the one of crible, followed by `/auth/callback`. [Single
+   sign-on](../SSO.md#pocket-id-step-by-step) shows the steps.
+2. Put the client secret in a Secret, with a session secret that you make up:
+
+   ```sh
+   kubectl -n crible create secret generic crible-oidc \
+     --from-literal=client-secret='the-secret-of-your-provider' \
+     --from-literal=session-secret="$(openssl rand -hex 32)"
+   ```
+
+3. Turn it on in the values:
+
+   ```yaml
+   oidc:
+     enabled: true
+     issuer: https://id.example.com
+     clientId: the-id-of-your-provider
+     publicUrl: https://crible.example.com
+     allowedEmails:
+       - you@example.com
+     existingSecret: crible-oidc
+   ```
+
+- `publicUrl` is where people open crible. It must be https. Leave it out if `ingress.tls` is filled in: the chart then
+  takes the first host of the ingress.
+- **The secrets are never in the values.** The chart refuses `CRIBLE_OIDC_…` in `extraEnv`. Use the settings above.
+- Without the session secret (`sessionSecretKey: ""`), everyone has to sign in again after each restart of the pod.
+- After you change the Secret, restart the pod: `kubectl -n crible rollout restart deploy/crible`.
+- To turn it off, empty the other `oidc` values too. Otherwise the chart refuses, so that crible is not open by mistake.
+
+A public client, groups and your own certificate authority: [README of the
+chart](../../charts/crible/README.md#sign-in-with-pocket-id-or-another-provider).
 
 ## An alert every morning
 
@@ -126,6 +153,12 @@ cronJobs:
             key: url
 ```
 
+The address of your ntfy topic is in a Secret, because whoever knows it can read the messages:
+
+```sh
+kubectl -n crible create secret generic crible-ntfy --from-literal=url='https://ntfy.sh/your-long-topic'
+```
+
 The nightly job replaces the dataset. It keeps what these two write: the Swedish registers and the memory of the alerts.
 More on [alerts](alerts.md) and on [the registers](../guide/swedish-stocks.md#insiders-and-short-sellers).
 
@@ -139,8 +172,9 @@ kubectl -n crible logs deploy/crible -c api           # the web page and the API
 
 - **The pod stays at `Init`**: the first download runs. Its log says how it goes.
 - **`OOMKilled`**: the memory limit is too low: [Memory](../../charts/crible/README.md#memory).
-- **The pod starts again and again after you set up the sign-in**: the last line of the `api` log names the variable
-  that is wrong.
+- **The pod does not start after you set up the sign-in**: `kubectl -n crible describe pod` names the Secret or the key
+  that is missing.
+- **It starts again and again**: the last line of the `api` log names the variable that is wrong.
 
 Other messages: [Troubleshooting](troubleshooting.md).
 

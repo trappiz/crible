@@ -3,8 +3,8 @@
 Runs [crible](https://github.com/maxgfr/crible), the self-hosted stock screener, on Kubernetes.
 It needs Kubernetes 1.27 or newer, a volume of 20 GB, and no API key.
 
-> **crible has no login.** Anyone who can open its address can use it. Keep it on a private
-> network, or put a proxy that asks for a login in front of it.
+> **There is no login unless you turn it on.** Anyone who can open its address can use it. Keep it
+> on a private network, or [make people sign in](#sign-in-with-pocket-id-or-another-provider).
 
 ## Install
 
@@ -80,8 +80,63 @@ ingress:
         - crible.example.com
 ```
 
-To ask for a login, add the annotations your ingress controller has for it (forward auth,
-OIDC middleware, basic auth).
+### Sign-in with Pocket-ID, or another provider
+
+crible can ask people to sign in with an OpenID Connect provider, such as Pocket-ID, Authelia,
+Authentik or Keycloak. [Single sign-on](https://github.com/maxgfr/crible/blob/main/docs/SSO.md)
+explains the settings, and has notes for each provider.
+
+1. In Pocket-ID, add an OIDC client. Its callback URL is your address followed by
+   `/auth/callback`, for example `https://crible.example.com/auth/callback`.
+2. Put the client secret in a Secret, in the namespace of crible. The session secret signs the
+   cookies: any random text of 32 bytes or more.
+
+   ```bash
+   kubectl -n crible create secret generic crible-oidc \
+     --from-literal=client-secret='the-secret-pocket-id-gave-you' \
+     --from-literal=session-secret="$(openssl rand -hex 32)"
+   ```
+
+3. Turn it on in the values:
+
+   ```yaml
+   ingress:
+     enabled: true
+     hosts:
+       - host: crible.example.com
+     tls:
+       - secretName: crible-tls
+         hosts:
+           - crible.example.com
+   oidc:
+     enabled: true
+     issuer: https://id.example.com
+     clientId: the-id-pocket-id-gave-you
+     allowedEmails:
+       - you@example.com
+     existingSecret: crible-oidc
+   ```
+
+Good to know:
+
+- **The address.** `oidc.publicUrl` is where people open crible. With an ingress that has `tls`, it
+  is `https://` and the first host. Set it yourself in any other case, such as a proxy outside the
+  cluster. It must be `https`, except for `http://localhost:8000` with a port-forward.
+- **Secrets are never in the values.** The chart reads them only from a Secret you made. A key that
+  is missing from it keeps the pod from starting: `kubectl -n crible describe pod` names it.
+- **A public client** has no client secret. Set `oidc.clientSecretKey: ""`, or leave
+  `oidc.existingSecret` empty if you have no session secret either.
+- **Without a session secret** (`oidc.sessionSecretKey: ""`), sign-in works, but each restart of
+  the pod signs everyone out.
+- **No list** means that everyone your provider lets through may come in.
+- **To turn it off**, set `oidc.enabled: false` and empty the other `oidc` values. The chart refuses
+  a sign-in that is filled in but off, so that crible is not open by mistake.
+- After you change the Secret, restart the pod yourself:
+  `kubectl -n crible rollout restart deploy/crible`.
+- The pod must be able to reach the provider at the address in `oidc.issuer`. If its certificate is
+  from your own authority, mount the file with `extraVolumes` and `extraVolumeMounts`, and give its
+  path as `SSL_CERT_FILE` in `extraEnv`. It replaces the usual authorities, for the downloads too,
+  so put those in the file as well.
 
 ### ArgoCD
 
@@ -178,7 +233,8 @@ envFrom:
       name: crible-env
 ```
 
-Restart the pod yourself after you change the Secret.
+Restart the pod yourself after you change the Secret. For the sign-in, use the `oidc` values
+instead: `envFrom` goes to every container.
 
 A variable the chart sets itself wins over the Secret. That goes for `ingest.budgetPerHour` and
 `ingest.computeWorkers`, which always have a value: change those in the values.
@@ -226,8 +282,19 @@ A variable the chart sets itself wins over the Secret. That goes for `ingest.bud
 | `ingress.annotations` | `{}` | annotations of the Ingress |
 | `ingress.hosts` | `[]` | `host`, and `paths` (default `/`) |
 | `ingress.tls` | `[]` | `secretName` and `hosts` |
+| `oidc.enabled` | `false` | make people sign in, see [Sign-in](#sign-in-with-pocket-id-or-another-provider) |
+| `oidc.issuer` | `""` | address of your provider, exactly as it writes it. Required |
+| `oidc.clientId` | `""` | client ID your provider gave you. Required |
+| `oidc.publicUrl` | `""` | address people open crible at. Empty = `https://` and the first ingress host, if the ingress has `tls` |
+| `oidc.scopes` | `""` | empty = `openid profile email`, plus `groups` with `allowedGroups` |
+| `oidc.allowedEmails` | `[]` | who may come in, by verified email |
+| `oidc.allowedGroups` | `[]` | who may come in, by group. One of the two lists is enough |
+| `oidc.sessionHours` | `12` | how long people stay signed in |
+| `oidc.existingSecret` | `""` | Secret that holds the two keys below |
+| `oidc.clientSecretKey` | `client-secret` | key of the client secret, `""` = a public client |
+| `oidc.sessionSecretKey` | `session-secret` | key of the session secret, `""` = a restart signs everyone out |
 | `resources` | 512Mi, limit 3Gi | requests and limits of the API, see [Memory](#memory) |
-| `extraEnv` | `[]` | environment of every crible container |
+| `extraEnv` | `[]` | environment of every crible container. Not for the sign-in |
 | `envFrom` | `[]` | the same, from Secrets or ConfigMaps |
 | `extraVolumes` | `[]` | more volumes, on every pod |
 | `extraVolumeMounts` | `[]` | where every crible container mounts them |

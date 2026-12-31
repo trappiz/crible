@@ -16,6 +16,7 @@ import pytest
 import yaml
 
 from crible import __version__, dataset
+from crible.api import auth
 
 ROOT = Path(__file__).resolve().parents[1]
 CHART = ROOT / "charts" / "crible"
@@ -432,6 +433,162 @@ def test_the_annotation_that_keeps_the_claim_is_there_once() -> None:
     assert Rendered({"persistence": {"annotations": keep}}).text == Rendered().text
 
 
+# -------------------------------------------------------------------- sign-in
+
+
+OIDC = {
+    "enabled": True,
+    "issuer": "https://id.example.com",
+    "clientId": "crible",
+    "publicUrl": "https://crible.example.com",
+}
+INGRESS = {"enabled": True, "hosts": [{"host": "crible.example.com"}]}
+SECRET = {"client-secret": "hush\n", "session-secret": "0123456789abcdef" * 4 + "\n"}
+
+
+def sign_in(chart: Rendered, folder: Path, secret: dict | None = None) -> auth.Settings | None:
+    """What crible makes of the API's environment, with the Secret mounted the
+    way the kubelet does it."""
+    api = chart.container("api")
+    mounts = {m["name"]: m["mountPath"] for m in api["volumeMounts"]}
+    environ = env(api)
+    for volume in chart.app["spec"]["volumes"]:
+        if "secret" in volume:
+            for item in volume["secret"]["items"]:
+                (folder / item["path"]).write_text((secret or {})[item["key"]])
+            environ = {k: v.replace(mounts[volume["name"]], str(folder)) for k, v in environ.items()}
+    return auth.settings_from_env(environ)
+
+
+def about_sign_in(container: dict) -> list[str]:
+    names = [e["name"] for e in container.get("env", [])]
+    return [n for n in names if n.startswith(auth.PREFIX) or n in auth.OTHER_NAMES]
+
+
+@needs_helm
+def test_crible_reads_the_sign_in_the_chart_was_given(tmp_path: Path) -> None:
+    chart = Rendered(None, "-f", CHART / "ci" / "oidc-values.yaml")
+    assert sign_in(chart, tmp_path, SECRET) == auth.Settings(
+        issuer="https://id.example.com",
+        client_id="3f1c9a52-crible",
+        public_url="https://crible.example.com",
+        client_secret="hush",
+        session_secret=b"0123456789abcdef" * 4,
+        scopes="openid profile email groups",
+        allowed_emails=frozenset({"you@example.com", "someone.else@example.com"}),
+        allowed_groups=frozenset({"family", "crible users"}),
+        session_seconds=48 * 3600,
+    )
+    volume = {v["name"]: v for v in chart.app["spec"]["volumes"]}["oidc"]["secret"]
+    assert volume["secretName"] == "crible-oidc" and volume["defaultMode"] == 0o440
+    assert "optional" not in volume  # a missing key stops the pod
+    (mount,) = [m for m in chart.container("api")["volumeMounts"] if m["name"] == "oidc"]
+    assert mount["readOnly"] is True
+
+
+@needs_helm
+def test_a_public_client_needs_no_secret(tmp_path: Path) -> None:
+    chart = Rendered({"oidc": {**OIDC, "publicUrl": "https://crible.example.com/"}})
+    settings = sign_in(chart, tmp_path)
+    assert settings and settings.client_secret is None and len(settings.session_secret) == 32
+    assert settings.redirect_uri == "https://crible.example.com/auth/callback"
+    assert settings.scopes == "openid profile email" and settings.session_seconds == 12 * 3600
+    assert not settings.allowed_emails and not settings.allowed_groups
+    assert "secret" not in chart.text.lower()
+
+
+@needs_helm
+def test_each_secret_can_do_without_the_other(tmp_path: Path) -> None:
+    session = {"existingSecret": "s", "clientSecretKey": "", "sessionSecretKey": "cookies"}
+    settings = sign_in(Rendered({"oidc": {**OIDC, **session}}), tmp_path, {"cookies": "x" * 32})
+    assert settings and (settings.client_secret, settings.session_secret) == (None, b"x" * 32)
+    client = {"existingSecret": "s", "sessionSecretKey": "", "scopes": "openid email"}
+    chart = Rendered({"oidc": {**OIDC, **client}})
+    settings = sign_in(chart, tmp_path, SECRET)
+    assert settings and (settings.client_secret, settings.scopes) == ("hush", "openid email")
+    assert "CRIBLE_SESSION_SECRET_FILE" not in env(chart.container("api"))
+
+
+@needs_helm
+@pytest.mark.parametrize("url", ["http://localhost:8000", "http://127.0.0.1", "http://[::1]:8000/"])
+def test_http_is_fine_on_your_own_machine(url: str, tmp_path: Path) -> None:
+    settings = sign_in(Rendered({"oidc": {**OIDC, "publicUrl": url}}), tmp_path)
+    assert settings and settings.public_url == url.rstrip("/")
+
+
+@needs_helm
+@pytest.mark.parametrize("values", [None, *VALUE_SETS], ids=lambda v: v.stem if v else "defaults")
+def test_only_the_api_hears_about_the_sign_in(values: Path | None, tmp_path: Path) -> None:
+    """One variable without the others, and crible does not start."""
+    chart = Rendered(None, *(["-f", values] if values else []))
+    on = values is not None and values.stem == "oidc-values"
+    assert bool(about_sign_in(chart.container("api"))) == on
+    if not on:
+        assert sign_in(chart, tmp_path) is None
+    for pod in chart.pods():
+        for container in [*pod["spec"].get("initContainers", []), *pod["spec"]["containers"]]:
+            if container["name"] != "api":
+                assert about_sign_in(container) == [], container["name"]
+                assert "oidc" not in {m["name"] for m in container["volumeMounts"]}
+
+
+@needs_helm
+def test_the_crawler_and_the_jobs_do_not_get_the_sign_in() -> None:
+    chart = Rendered(
+        {
+            "oidc": {**OIDC, "existingSecret": "s"},
+            "sync": {"enabled": False},
+            "ingest": {"enabled": True},
+            "cronJobs": {"s": CRON},
+            "ui": {"customCss": "a {}"},
+        }
+    )
+    assert about_sign_in(chart.container("api"))
+    others = [chart.container(n) for n in ("ingest", "bootstrap", "custom-css")]
+    for container in [*others, *chart.job("crible-s")["spec"]["containers"]]:
+        assert about_sign_in(container) == []
+        assert "oidc" not in {m["name"] for m in container["volumeMounts"]}
+    assert "oidc" not in {v["name"] for v in chart.job("crible-s")["spec"]["volumes"]}
+
+
+@pytest.fixture
+def notes(tmp_path: Path):
+    """NOTES.txt, which `helm template` leaves out."""
+    copy = tmp_path / "crible"
+    shutil.copytree(CHART, copy)
+    (copy / "templates/shown.yaml").write_text(
+        "kind: Notes\nmetadata:\n  name: notes\n"
+        'text: {{ include (print $.Template.BasePath "/NOTES.txt") . | toJson }}\n'
+    )
+
+    def render(values: dict) -> str:
+        done = helm("template", "crible", copy, "-s", "templates/shown.yaml", "-f", "-", values=values)
+        assert done.returncode == 0, done.stderr
+        return yaml.safe_load(done.stdout)["text"]
+
+    return render
+
+
+@needs_helm
+def test_the_notes_warn_only_without_a_sign_in(notes) -> None:
+    assert "WARNING: there is no login" in notes({})
+    tls = {"ingress": {**INGRESS, "tls": [{"secretName": "t"}]}}
+    assert "WARNING: there is no login" in notes(tls)
+
+    text = notes({**tls, "oidc": {**OIDC, "publicUrl": "", "existingSecret": "s", "allowedGroups": ["a"]}})
+    assert "WARNING" not in text and "https://crible.example.com/auth/callback" in text
+    for absent in ("Everyone", "no client secret", "no session secret", "no Ingress"):
+        assert absent not in text
+
+    text = notes({"oidc": OIDC})
+    for present in ("Everyone", "no client secret", "no session secret", "no Ingress"):
+        assert present in text
+    assert "port-forward svc/crible 9000:80" in notes(
+        {"oidc": {**OIDC, "publicUrl": "http://localhost:9000"}}
+    )
+    assert "port-forward svc/crible 80:80" in notes({"oidc": {**OIDC, "publicUrl": "http://127.0.0.1"}})
+
+
 # ------------------------------------------------------------------- refusals
 
 
@@ -454,6 +611,30 @@ CRON = {"schedule": "@daily", "args": ["status"]}
         ),
         ({"persistence": {"accessModes": ["ReadWriteOncePod"]}}, "ReadWriteOncePod"),
         ({"ingress": {"enabled": True}}, "at least one entry in ingress.hosts"),
+        ({"oidc": {"enabled": True}}, "needs oidc.issuer"),
+        ({"oidc": {**OIDC, "clientId": ""}}, "needs oidc.clientId"),
+        ({"oidc": {**OIDC, "issuer": "https://id.example.com/.well-known/x"}}, "before /.well-known/"),
+        ({"oidc": {**OIDC, "publicUrl": ""}}, "needs oidc.publicUrl"),
+        # an ingress without tls says nothing about https, and * is no host
+        ({"oidc": {**OIDC, "publicUrl": ""}, "ingress": INGRESS}, "needs oidc.publicUrl"),
+        (
+            {
+                "oidc": {**OIDC, "publicUrl": ""},
+                "ingress": {**INGRESS, "hosts": [{"host": "*.example.com"}], "tls": [{}]},
+            },
+            "needs oidc.publicUrl",
+        ),
+        ({"oidc": {**OIDC, "publicUrl": "https://example.com/crible"}}, "must have no path"),
+        ({"oidc": {**OIDC, "publicUrl": "http://crible.lan"}}, "must start with https://"),
+        ({"oidc": {**OIDC, "publicUrl": "http://localhost.example.com"}}, "must start with https://"),
+        (
+            {"oidc": {**OIDC, "existingSecret": "s", "clientSecretKey": "", "sessionSecretKey": ""}},
+            "nothing would be read from it",
+        ),
+        ({"oidc": {**OIDC, "enabled": False}}, "but oidc.issuer, oidc.clientId, oidc.publicUrl is set"),
+        ({"oidc": {"allowedEmails": ["a@example.com"]}}, "but oidc.allowedEmails is set"),
+        ({"extraEnv": [{"name": "CRIBLE_OIDC_ISSUER", "value": "x"}]}, "Use the oidc values"),
+        ({"extraEnv": [{"name": "CRIBLE_SESSION_SECRET", "value": "x"}]}, "Use the oidc values"),
     ],
 )
 def test_contradictions_say_what_to_change(values: dict, message: str) -> None:
@@ -479,6 +660,16 @@ def test_contradictions_say_what_to_change(values: dict, message: str) -> None:
         {"cronJobs": {"x": {**CRON, "command": ["sh"]}}},
         {"cronJobs": {"sync": CRON}},
         {"cronJobs": {"Not_A_Name": CRON}},
+        {"oidc": {"clientSecret": "in the values"}},
+        {"oidc": {"issuer": "id.example.com"}},
+        {"oidc": {"publicUrl": "HTTPS://crible.example.com"}},
+        {"oidc": {"scopes": "openid,profile"}},
+        {"oidc": {"allowedEmails": "a@example.com"}},
+        {"oidc": {"allowedEmails": ["a@example.com,b@example.com"]}},
+        {"oidc": {"allowedGroups": ["a,b"]}},
+        {"oidc": {"allowedGroups": [" "]}},
+        {"oidc": {"sessionHours": 0}},
+        {"oidc": {"sessionHours": 1.5}},
     ],
     ids=str,
 )

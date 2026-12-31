@@ -26,8 +26,8 @@
 - **Single sign-on with OpenID Connect** (Pocket-ID, Authelia, Authentik, Keycloak), off by default: every page and the
   API then need a signed-in person, chosen by email or by group if you like. No roles and no API keys; the CLI and the
   MCP server are not covered (`docs/SSO.md`).
-- **A Helm chart** (`charts/crible`): the API with the nightly published dataset or a crawl of its own, any `crible`
-  command on a schedule, custom colors. Published with every release to `oci://ghcr.io/maxgfr/charts`.
+- **A Helm chart** (`charts/crible`): the API with the nightly published dataset or a crawl of its own, the sign-in,
+  any `crible` command on a schedule, custom colors. Published with every release to `oci://ghcr.io/maxgfr/charts`.
 - **The workflows run unchanged in a fork**: images go to its own registry, and releases, the site and the dataset stay
   off until a repository variable turns them on. `branch-image` builds one of any branch (`docs/FORKING.md`).
 - **The documentation is a wiki of short pages** (`docs/README.md`), with a page on Kubernetes, alerts, the watchlist

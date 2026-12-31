@@ -1,7 +1,31 @@
 {{- $name := include "crible.fullname" . -}}
 crible {{ .Chart.AppVersion }} is installed.
 
-{{ if .Values.ingress.enabled -}}
+{{ if .Values.oidc.enabled -}}
+{{- $url := include "crible.publicUrl" . -}}
+Open it at:
+  {{ $url }}
+{{- if hasPrefix "http://" $url }}
+after:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ $name }} {{ regexFind "[0-9]+$" (regexFind ":[0-9]+$" $url) | default "80" }}:{{ int64 .Values.service.port }}
+{{- else if not .Values.ingress.enabled }}
+The chart creates no Ingress: this address has to lead to the Service {{ $name }}, port {{ int64 .Values.service.port }}.
+{{- end }}
+
+People sign in with {{ .Values.oidc.issuer }}. Allow this callback address there:
+  {{ $url }}/auth/callback
+{{- if not (or .Values.oidc.allowedEmails .Values.oidc.allowedGroups) }}
+Everyone this provider lets through may come in: oidc.allowedEmails and
+oidc.allowedGroups are both empty.
+{{- end }}
+{{- $env := include "crible.oidcEnv" . }}
+{{- if not (contains "CRIBLE_OIDC_CLIENT_SECRET_FILE" $env) }}
+crible has no client secret: the client must be a public one at the provider.
+{{- end }}
+{{- if not (contains "CRIBLE_SESSION_SECRET_FILE" $env) }}
+There is no session secret: each restart of the pod signs everyone out.
+{{- end }}
+{{- else if .Values.ingress.enabled -}}
 Open it at:
 {{- range .Values.ingress.hosts }}
   http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}
@@ -10,9 +34,11 @@ Open it at:
 Open it at http://localhost:8000 after:
   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ $name }} 8000:{{ int64 .Values.service.port }}
 {{- end }}
+{{- if not .Values.oidc.enabled }}
 
-WARNING: crible has no login. Anyone who reaches this address can use it: keep
-it on a private network, or put a proxy that asks for a login in front of it.
+WARNING: there is no login. Anyone who reaches this address can use crible: keep
+it on a private network, or make people sign in with the oidc values.
+{{- end }}
 {{- if .Values.bootstrap.enabled }}
 
 The first start downloads the published dataset ({{ if .Values.bootstrap.light }}170 MB{{ else }}2 GB{{ end }}) before the app answers.

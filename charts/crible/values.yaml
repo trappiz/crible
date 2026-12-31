@@ -108,6 +108,33 @@ ingress:
   #    hosts:
   #      - crible.example.com
 
+# Sign-in with your own OpenID Connect provider. Off = anyone who reaches crible
+# can use it
+oidc:
+  enabled: false
+  # the address of your provider, exactly as it writes it itself
+  issuer: ""
+  clientId: ""
+  # the address people open crible at. Empty = https:// and the first host of
+  # the ingress, when the ingress has tls
+  publicUrl: ""
+  # separated by spaces. Empty = openid profile email, plus groups when
+  # allowedGroups is set
+  scopes: ""
+  # who may come in: on one of the lists is enough. Both empty = everyone your
+  # provider lets through
+  allowedEmails: []
+  allowedGroups: []
+  # how long people stay signed in
+  sessionHours: 12
+  # a Secret you made, with the two keys below. A key that is missing from it
+  # keeps the pod from starting. Set a name to "" if you do not have that key
+  existingSecret: ""
+  # not needed for a public client
+  clientSecretKey: client-secret
+  # signs the cookies, 32 bytes at least. Without it, a restart signs everyone out
+  sessionSecretKey: session-secret
+
 # The API. The first screen of the full dataset peaks at about 2.2 GB: a lower
 # limit gets the container killed
 resources:

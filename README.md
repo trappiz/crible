@@ -63,7 +63,8 @@ More in [Run with Docker](docs/run/docker.md) and [Run on a NAS](docs/run/nas.md
 helm install crible oci://ghcr.io/maxgfr/charts/crible --namespace crible --create-namespace
 ```
 
-More in [Run on Kubernetes](docs/run/kubernetes.md), also for a chart from git and the image of your fork.
+More in [Run on Kubernetes](docs/run/kubernetes.md), also for a sign-in, a chart from git and the image of your fork.
+Every setting is in the [chart's README](charts/crible/README.md).
 
 **As a command line tool** — no clone, no server:
 

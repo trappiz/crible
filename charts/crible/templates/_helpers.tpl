@@ -147,6 +147,67 @@ the last is kept: a server-side apply, the default of Helm 4, refuses both. */}}
 {{- include "crible.env" (list $env .Values.extraEnv) }}
 {{- end }}
 
+{{/* The address people open crible at, without a slash at the end. Empty when
+the values do not tell: a host with a * is no address. */}}
+{{- define "crible.publicUrl" -}}
+{{- if .Values.oidc.publicUrl }}
+{{- .Values.oidc.publicUrl | trimAll "/" }}
+{{- else if and .Values.ingress.enabled .Values.ingress.tls .Values.ingress.hosts }}
+{{- $host := (first .Values.ingress.hosts).host }}
+{{- if not (contains "*" $host) }}
+{{- printf "https://%s" $host }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{/* The files to mount from oidc.existingSecret. */}}
+{{- define "crible.oidcFiles" -}}
+{{- $files := list }}
+{{- with .Values.oidc }}
+{{- if and .enabled .existingSecret }}
+{{- with .clientSecretKey }}
+{{- $files = append $files (dict "key" . "path" "client-secret") }}
+{{- end }}
+{{- with .sessionSecretKey }}
+{{- $files = append $files (dict "key" . "path" "session-secret") }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- toJson $files }}
+{{- end }}
+
+{{/* The sign-in, for the API only. With oidc.enabled=false not one of these may
+be there: crible takes a single one for a sign-in that is half set up, and does
+not start. The secrets are files, because crible refuses an empty file but takes
+an empty variable for one that is not set. */}}
+{{- define "crible.oidcEnv" -}}
+{{- $env := list }}
+{{- if .Values.oidc.enabled }}
+{{- $env = append $env (dict "name" "CRIBLE_PUBLIC_URL" "value" (include "crible.publicUrl" .)) }}
+{{- with .Values.oidc }}
+{{- $env = append $env (dict "name" "CRIBLE_OIDC_ISSUER" "value" .issuer) }}
+{{- $env = append $env (dict "name" "CRIBLE_OIDC_CLIENT_ID" "value" .clientId) }}
+{{- with .scopes }}
+{{- $env = append $env (dict "name" "CRIBLE_OIDC_SCOPES" "value" .) }}
+{{- end }}
+{{- with .allowedEmails }}
+{{- $env = append $env (dict "name" "CRIBLE_OIDC_ALLOWED_EMAILS" "value" (join "," .)) }}
+{{- end }}
+{{- with .allowedGroups }}
+{{- $env = append $env (dict "name" "CRIBLE_OIDC_ALLOWED_GROUPS" "value" (join "," .)) }}
+{{- end }}
+{{- with .sessionHours }}
+{{- $env = append $env (dict "name" "CRIBLE_SESSION_HOURS" "value" (int64 . | toString)) }}
+{{- end }}
+{{- end }}
+{{- $names := dict "client-secret" "CRIBLE_OIDC_CLIENT_SECRET_FILE" "session-secret" "CRIBLE_SESSION_SECRET_FILE" }}
+{{- range include "crible.oidcFiles" . | fromJsonArray }}
+{{- $env = append $env (dict "name" (get $names .path) "value" (printf "/etc/crible-oidc/%s" .path)) }}
+{{- end }}
+{{- end }}
+{{- toJson $env }}
+{{- end }}
+
 {{/* A CronJob on the app's volume: root, name, schedule, timeZone, args, env,
 resources, backoffLimit, activeDeadlineSeconds. */}}
 {{- define "crible.cronJob" -}}
@@ -234,5 +295,49 @@ spec:
 {{- end }}
 {{- if and .Values.ingress.enabled (not .Values.ingress.hosts) }}
 {{- fail "ingress.enabled needs at least one entry in ingress.hosts." }}
+{{- end }}
+{{- range .Values.extraEnv }}
+{{- if regexMatch "^CRIBLE_(OIDC_|SESSION_|PUBLIC_URL)" .name }}
+{{- fail (printf "extraEnv holds %s, which would go to every container. Use the oidc values for the sign-in." .name) }}
+{{- end }}
+{{- end }}
+{{- include "crible.validateOidc" . }}
+{{- end }}
+
+{{- define "crible.validateOidc" -}}
+{{- $oidc := .Values.oidc }}
+{{- if $oidc.enabled }}
+{{- if not $oidc.issuer }}
+{{- fail "oidc.enabled needs oidc.issuer, the address of your provider, such as https://id.example.com." }}
+{{- end }}
+{{- if contains "/.well-known/" $oidc.issuer }}
+{{- fail "oidc.issuer is the address before /.well-known/." }}
+{{- end }}
+{{- if not $oidc.clientId }}
+{{- fail "oidc.enabled needs oidc.clientId, which your provider gave you." }}
+{{- end }}
+{{- $url := include "crible.publicUrl" . }}
+{{- if not $url }}
+{{- fail "oidc.enabled needs oidc.publicUrl, the address people open crible at, such as https://crible.example.com. The chart finds it by itself only when the ingress has tls and its first host has no *." }}
+{{- end }}
+{{- if not (regexMatch "^https?://[^/]+$" $url) }}
+{{- fail (printf "oidc.publicUrl must have no path, not %s: crible is served at the root of a host." $url) }}
+{{- end }}
+{{- if and (hasPrefix "http://" $url) (not (regexMatch "^http://(localhost|127\\.0\\.0\\.1|\\[::1\\])(:[0-9]+)?$" $url)) }}
+{{- fail (printf "oidc.publicUrl must start with https://, not %s: anyone on the same network could take over a session. http:// is for localhost only." $url) }}
+{{- end }}
+{{- if and $oidc.existingSecret (not $oidc.clientSecretKey) (not $oidc.sessionSecretKey) }}
+{{- fail "oidc.existingSecret is set, but nothing would be read from it. Set oidc.clientSecretKey or oidc.sessionSecretKey, or leave oidc.existingSecret empty." }}
+{{- end }}
+{{- else }}
+{{- $set := list }}
+{{- range list "issuer" "clientId" "publicUrl" "scopes" "allowedEmails" "allowedGroups" "existingSecret" }}
+{{- if get $oidc . }}
+{{- $set = append $set (printf "oidc.%s" .) }}
+{{- end }}
+{{- end }}
+{{- if $set }}
+{{- fail (printf "oidc.enabled is false, so crible would be open to anyone, but %s is set. Set oidc.enabled=true, or empty the other oidc values to run without a sign-in." (join ", " $set)) }}
+{{- end }}
 {{- end }}
 {{- end }}

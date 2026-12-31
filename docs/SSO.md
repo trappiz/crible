@@ -9,7 +9,7 @@ user names or passwords of its own.
 **It is off by default.** If you set none of the variables below, crible has no sign-in, and
 anyone who can reach its port can use it.
 
-This page uses Docker Compose. On Kubernetes the variables are the same: [Ask for a
+This page uses Docker Compose. On Kubernetes, the Helm chart has a value for each of these settings: [Ask for a
 sign-in](run/kubernetes.md#ask-for-a-sign-in).
 
 ## Turn it on
