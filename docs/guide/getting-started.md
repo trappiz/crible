@@ -13,7 +13,7 @@ Everything on this page is the same on both.
 
 ## 1. Look at the page
 
-![The screener: a filter at the top, the companies that pass it below](../img/screener-dark.png)
+![The screener: a filter at the top, the companies that pass it below](../img/ui-screener-dark.png)
 
 _(The pictures in this guide come from an earlier version with sample data. The buttons have moved a little,
 the parts are the same.)_
@@ -93,7 +93,7 @@ price chart. [The company panel](company-panel.md) explains each part.
 | `↑` in the filter bar | Bring back an earlier filter |
 | `Esc` | Close the company, or a menu |
 
-The theme (dark, [light](../img/screener-light.png), or the one of your system) is under **Status**, and on the buttons at the top right.
+The theme (dark, [light](../img/ui-screener-light.png), or the one of your system) is under **Status**, and on the buttons at the top right.
 Too small to read? **Status** has [larger text and other colours](appearance.md) too.
 
 ## Next

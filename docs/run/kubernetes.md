@@ -119,8 +119,8 @@ Pocket-ID, or another provider:
    ```
 
 4. **Check that it asks.** Open crible in a private window: it must show « Sign in to crible ». An image older than the
-   sign-in does not know these settings and stays open to everyone, without an error: [use a newer
-   one](#the-image-of-your-fork).
+   sign-in does not know these settings. The chart then keeps the pod from getting requests, and
+   `kubectl -n crible describe pod` says `crible runs with no sign-in`: [use a newer image](#the-image-of-your-fork).
 
 - `publicUrl` is where people open crible. It must be https. Leave it out if `ingress.tls` is filled in: the chart then
   takes the first host of the ingress.

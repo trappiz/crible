@@ -8,6 +8,8 @@ Click a row of the table, or pick a company in the search box, and the panel ope
 edge to make it wider, or press **Expand**. **Close** or `Esc` shuts it. The address of the page now points at
 this company, so you can bookmark it or send it.
 
+![The panel of an invented company: note, invest signal, ranks, trading and peers](../img/ui-company-dark.png)
+
 ## How to read the tables
 
 - **One column per fiscal year**, the newest first. A price belongs to today, not to a past year, so
@@ -176,6 +178,8 @@ There is **no answer** for banks, insurers and property companies, for a company
 negative, when the price is more than 30 days old, when a currency or the sector is not known, or when the growth
 would be outside -50 % to +50 % a year. The panel says which. You cannot filter on it: it is worked out in the
 page. [The formula](../INDICATORS.md#implied-growth-company-drawer--croissance-implicite-tiroir-société).
+
+![The growth the market value asks for, next to the growth of the last years](../img/ui-growth-light.png)
 
 ## Momentum
 

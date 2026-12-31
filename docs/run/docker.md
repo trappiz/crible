@@ -99,7 +99,7 @@ docker compose stop                                 # the crawler ends its work 
 
 The **Status** view of the web page shows coverage, freshness, the request budget and the state of each source.
 
-![The status view: coverage, freshness, request budget](../img/status-dark.png)
+![The status view: coverage, freshness, request budget](../img/ui-status-dark.png)
 
 `ingest` is « healthy » when it reported in the last two hours. It has 15 minutes for its very first round.
 

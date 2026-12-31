@@ -181,8 +181,9 @@ address for the SEC, the address of the website, and the extra pages of the webs
 ## For maintainers: the name of the image in another job
 
 `scripts/docker-image.sh` works out the image, the registry and the platforms.
-The jobs `docker` and `docker-main` of `release.yml` give the name as an output:
-`${{ needs.docker.outputs.image }}`. The tests in `tests/test_portable_workflows.py`
+A job that needs the name runs the script itself, as the job `chart` of `release.yml`
+does. Do not take it from the output of another job: GitHub empties an output that holds
+the text of a secret, such as a login that is also in the name of the image. The tests in `tests/test_portable_workflows.py`
 check that no owner is written in a workflow and that every publishing job has its
 switch.
 

@@ -15,6 +15,8 @@ nothing to save.
 
 **Reset size and color** goes back to amber and 100 %. It leaves the theme as it is.
 
+![Theme, text size and colour on the Status page](../img/ui-status-light.png)
+
 ## What the colour changes
 
 It changes what you can press or select: links and buttons. The lines of the charts change too, to a second

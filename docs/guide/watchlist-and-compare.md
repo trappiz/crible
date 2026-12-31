@@ -55,6 +55,8 @@ panel](company-panel.md#how-to-read-the-tables).
 The address holds the companies, for example `#/compare/VOLV-B.ST,SAP.DE`. Bookmark it or send it. Your browser
 also remembers the last ones you picked.
 
+![Four invented companies side by side](../img/ui-compare-dark.png)
+
 ### Read it with care
 
 - **Look at the first rows first.** One company may have closed its year in December and another in June. Prices
