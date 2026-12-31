@@ -23,6 +23,18 @@
 - **`crible alert NAME "query"`** tells which companies are new in a screen and which left it since
   the last run, and posts it to `--url` (ntfy, a webhook). `--dry-run` sends and remembers nothing.
 - The hosted site has none of the new fields: they are the API's and the CLI's.
+- **Single sign-on with OpenID Connect** (Pocket-ID, Authelia, Authentik, Keycloak), off by default: every page and the
+  API then need a signed-in person, chosen by email or by group if you like. No roles and no API keys; the CLI and the
+  MCP server are not covered (`docs/SSO.md`).
+- **A Helm chart** (`charts/crible`): the API with the nightly published dataset or a crawl of its own, any `crible`
+  command on a schedule, custom colors. Published with every release to `oci://ghcr.io/maxgfr/charts`.
+- **The workflows run unchanged in a fork**: images go to its own registry, and releases, the site and the dataset stay
+  off until a repository variable turns them on. `branch-image` builds one of any branch (`docs/FORKING.md`).
+- **The documentation is a wiki of short pages** (`docs/README.md`), with a page on Kubernetes, alerts, the watchlist
+  and the comparison, appearance, and an example on smaller Swedish companies. Tests check its links, filters, commands
+  and settings.
+- **A blended rank of 80 or more is no longer called the top quintile**: it averages percentiles, so fewer than one
+  company in five reaches it. The screens are the same.
 
 ## Unreleased — 2026-12-27 (your own storage)
 

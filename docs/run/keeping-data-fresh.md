@@ -79,6 +79,42 @@ More sources can be added to a round: `--edgar-bulk` (every American company, 1.
 (older American accounts), `--cvm-limit` (Brazil), `--twse-limit` (Taiwan). `crible refresh --help` describes
 them, [Data sources](../DATA-SOURCES.md) says what they hold.
 
+## The turnover when you crawl
+
+`avg_turnover_eur`, what a share trades in a day, is read from a list of market values and volumes. The published dataset
+has one, made anew by the nightly job. **The crawler does not refresh it.** So if you crawl, fetch it yourself now and
+then, or the field stays as it was, or does not exist:
+
+```bash
+crible import-prices tradingview
+crible compute
+```
+
+It works with a complete dataset or your own crawl, not with the light one. TradingView's terms do not allow
+automatic reading; [Data sources](../DATA-SOURCES.md) says so plainly. It is your choice, and nothing else needs it.
+
+## Swedish registers
+
+Insider trades and short positions of Swedish companies come from Finansinspektionen. They are off, they are never
+in the published dataset, and no other command fetches them. To have them, run this **every day**:
+
+```bash
+# in your crontab
+0 9 * * * crible --data-dir ~/.crible-data fetch-fi
+```
+
+With Docker, `docker compose exec -T api crible fetch-fi`. On Kubernetes, [a job of the
+chart](kubernetes.md#an-alert-every-morning).
+
+- After **7 days** without a fetch, the figures are hidden and their fields are unknown.
+- If a fetch fails, the last figures stay, until they are 7 days old.
+- `--gleif` finds the short positions of more companies, and downloads about 200 MB, once a week at most. If you
+  crawl by yourself, the crawler already fetches that file.
+- It works with the light dataset too, and a new `bootstrap` keeps the figures.
+
+What they mean and what they leave out: [Insiders and short
+sellers](../guide/swedish-stocks.md#insiders-and-short-sellers).
+
 ## Replace what you have
 
 `crible bootstrap` refuses a directory that already holds crawled or imported data, with or without a
@@ -88,7 +124,8 @@ snapshot. `--force` replaces it:
   comes back if anything fails.
 - **All of it is replaced**, the companies you crawled and the prices you imported too, even when the new
   dataset has none.
-- Files that crible did not write, such as notes or exports, stay where they are.
+- The [Swedish registers](#swedish-registers) and the memory of your [alerts](alerts.md) stay. So do files that
+  crible did not write, such as notes or exports.
 - Free space is checked before anything is downloaded.
 - If it is stopped halfway, the next `crible` command finishes what it had started.
 
@@ -113,6 +150,7 @@ Publishing a dataset yourself is described in
 
 ## Next
 
+- [Alerts](alerts.md) — hear what the new data changed
 - [Settings](configuration.md) — the budget and the other variables
 - [Data sources](../DATA-SOURCES.md) — what is collected, and its licence
 - [How it works](../how-it-works.md) — from the source to the screen

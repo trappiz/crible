@@ -86,6 +86,17 @@ The words you meet in crible, in a sentence or two each. Exact formulas are in
 | 52-week high proximity | `high_52w_proximity` | Price compared with the highest of the year: 1 is the top |
 | Volatility | `volatility_1y` | How much the price jumps around, as a yearly figure |
 
+## Trading
+
+These exist [on your own crible](screening.md#fields-of-your-own-crible) only.
+
+| Word | Field | Meaning |
+|---|---|---|
+| Turnover (of a share) | `avg_turnover_eur` | The value of the shares that change hands in a day. Not the sales of the company, which are also called turnover |
+| Price age | `price_age_days` | Days since the date of the price |
+| Insider | `insider_net_eur_90d`, `insider_buyers_90d` | A manager, a board member or somebody close to them, who must report trades in the company's shares |
+| Short selling | `short_interest` | Selling borrowed shares, to buy them back cheaper later: a bet that the price falls. The field is the part of the capital sold that way |
+
 ## Other finance words
 
 | Word | Meaning |
@@ -95,6 +106,11 @@ The words you meet in crible, in a sentence or two each. Exact formulas are in
 | Buyback | The company buys its own shares back: the reverse |
 | Fundamental | About the accounts, not about the movements of the price |
 | Listing | One share on one exchange. Airbus has several |
+| Liquid | Easy to buy and sell without moving the price. The reverse is illiquid |
+| Discount rate | What an investor wants to earn a year. Money that comes later is worth less today, by that much a year |
+| Terminal growth | In a calculation over ten years, the growth supposed for all the years after |
+| Implied growth | The growth that would make today's price right: [how to read it](company-panel.md#growth-implied-by-the-market-value) |
+| Median | The one in the middle: half of the group is below, half above |
 | Depositary receipt | A paper that stands for a foreign share, so that it can be traded at home |
 | ISIN | The international number of a share |
 | Percentile | The place in a group, from 0 to 100. 80: better than about 80 % of it |
@@ -115,6 +131,9 @@ The words you meet in crible, in a sentence or two each. Exact formulas are in
 | DSL | The filter language |
 | Main listing | The one row that stands for a company: [how it is chosen](../INDICATORS.md#main-listing) |
 | Peer group | The listings of the same region and sector, that ranks compare with |
+| Invest signal | [Thirteen checks in one word](scores.md#the-invest-signal-thirteen-checks-in-one-word). A fixed rule, not advice |
+| Watchlist | The companies you put a star on, with your notes. [In this browser only](watchlist-and-compare.md#it-lives-in-this-browser) |
+| Alert | A screen that crible runs again on a timer, to tell you [what changed](../run/alerts.md) |
 
 ## Next
 

@@ -32,6 +32,9 @@ Any other MCP client: have it run `crible mcp`, with `CRIBLE_DATA_DIR` set.
 | `prices` | The daily prices of a listing. Empty with the light dataset |
 | `status` | What the data covers |
 
+The [fields of your own crible](guide/screening.md#fields-of-your-own-crible), such as `price_age_days`, work here
+too. Alerts and the watchlist do not.
+
 They only read: no tool crawls, computes, deletes or publishes.
 
 Then ask in your own words: « With crible, which European industrial companies have a Piotroski score of 8 or

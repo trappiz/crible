@@ -36,6 +36,37 @@ These are the marks shown in the table and in the panel. Between the two, no mar
 | Rule of 40 | `rule_of_40` | 0.4 or more | |
 | Cash runway | `cash_runway_years` | | ! below 1 |
 
+## The invest signal: thirteen checks in one word
+
+The first line of [the company panel](company-panel.md#summary) sums up thirteen of the thresholds above: all of
+them but Altman Z″ and the cash runway. On your own crible it is a field too, `invest_signal`:
+
+| Value | In the panel | When, the first that is true |
+|---|---|---|
+| `'not_rated'` | Not rated | Financials or Real Estate, or fewer than 5 checks can be made |
+| `'unfavorable'` | Unfavorable | Piotroski F, Altman Z, Zmijewski or Ohlson O gets a ✗, or two checks do |
+| `'favorable'` | Favorable | No ✗, one ! at most, 8 checks or more can be made and 60 % of them pass, no known loss, and a composite rank of 55 or more when there is one |
+| `'mixed'` | Mixed | Everything else |
+
+```sql
+invest_signal = 'favorable' AND region = 'europe'
+NOT invest_signal IN ('unfavorable','not_rated')
+```
+
+(Two separate filters.)
+
+**The name promises more than it does.** It is a fixed rule, not advice, and it knows neither the business nor the
+future. Read it as « the usual checks find nothing wrong ».
+
+- **Few figures are not good figures.** A company must have at least 8 of the 13 checks to be favorable. Before, one
+  that said little about itself could get there more easily.
+- **Banks, insurers and property companies are not rated.** The models of failure were made for other companies.
+  Compare them with [their peers](company-panel.md#among-its-peers) instead.
+- **An unknown sector is rated**, and the panel says « sector unknown ». Take that one with care.
+- **On the hosted screener**, the panel shows the signal, but you cannot filter on it.
+
+[The exact rule](../INDICATORS.md#35-invest-signal--invest_signal)
+
 ## Is the company healthy?
 
 ### Piotroski F: is the company getting better?

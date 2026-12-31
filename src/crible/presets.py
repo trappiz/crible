@@ -79,14 +79,14 @@ _PRESETS = [
     Preset(
         id="top-ranked",
         name="Top ranked",
-        description="Top quintile of the composite quality/value/momentum rank",
+        description="Composite rank of 80 or more — quality, value and momentum averaged",
         dsl="composite_rank >= 80",
         columns=("composite_rank", "quality_rank", "value_rank", "momentum_rank", "piotroski_f", "altman_z"),
     ),
     Preset(
         id="magic-formula",
         name="Magic formula",
-        description="Greenblatt's magic formula — top quintile blending earnings yield and return on capital",
+        description="Greenblatt's magic formula — a rank of 80 or more, averaging earnings yield and return on capital",
         dsl="magic_formula_rank >= 80",
         columns=("magic_formula_rank", "greenblatt_earnings_yield", "greenblatt_roc", "market_cap"),
     ),
@@ -121,14 +121,14 @@ _PRESETS = [
     Preset(
         id="top-quality",
         name="Top quality",
-        description="Top quintile of the quality pillar rank",
+        description="Quality pillar rank of 80 or more",
         dsl="quality_rank >= 80",
         columns=("quality_rank", "piotroski_f", "altman_z", "composite_rank"),
     ),
     Preset(
         id="top-value",
         name="Top value",
-        description="Top quintile of the value pillar rank",
+        description="Value pillar rank of 80 or more",
         dsl="value_rank >= 80",
         columns=("value_rank", "earnings_yield", "price_to_book_ratio", "composite_rank"),
     ),

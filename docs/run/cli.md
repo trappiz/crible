@@ -95,13 +95,24 @@ The group is your `--query` if you give one. Otherwise it is the region and sect
 have at least 5 rows; otherwise, everything. [The ranks](../guide/scores.md#the-ranks-how-a-company-compares)
 follow the same rule.
 
+## Follow a screen
+
+```bash
+crible alert good-value "piotroski_f >= 7 AND price_to_earnings_ratio < 12" --dry-run
+```
+
+`alert` says which companies are new in a screen, and which left it, since its last run. It can send that to your
+phone: see [Alerts](alerts.md). Unlike `screen`, it counts one row per company unless you add `--listings all`.
+
 ## All the commands
 
 | Command | What it does |
 |---|---|
 | `screen`, `export`, `stats` | Ask questions |
 | `search`, `company`, `fields`, `presets`, `status` | Look things up |
+| `alert` | Tell [what is new in a screen](alerts.md) |
 | `bootstrap` | Download the published dataset |
+| `fetch-fi` | Fetch insider trades and short positions of [Swedish companies](keeping-data-fresh.md#swedish-registers) |
 | `ingest`, `refresh`, `compute` | Collect data yourself and work out the ratios: [Keep the data fresh](keeping-data-fresh.md) |
 | `import-prices`, `import-fundamentals`, `stooq-download`, `solve-captcha` | Bring in other files: [Data sources](../DATA-SOURCES.md#imported-price-dumps--published-series-2026-07-13) |
 | `export-site`, `check-coverage` | Used to publish the hosted screener |
@@ -112,7 +123,7 @@ follow the same rule.
 
 ## Uninstall
 
-`clean` deletes the data directory. It first checks that crible made it, so that a typing mistake never
+`clean` deletes the data directory, with the memory of your [alerts](alerts.md) in it. It first checks that crible made it, so that a typing mistake never
 deletes another folder. Then remove the tool:
 
 ```bash

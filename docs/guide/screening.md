@@ -131,6 +131,11 @@ symbol = 'AIR.PA'
 Or use the search box, which needs no filter. On the command line, `crible stats` gives the place of a company
 among its peers: see [compare with peers](../run/cli.md#compare-a-company-with-its-peers).
 
+### Which smaller Swedish companies are worth reading about?
+
+That one has [a page of its own](swedish-stocks.md): it builds a filter in six steps, and says what to check
+afterwards.
+
 ## A missing value never matches
 
 If crible does not know a figure for a company, no condition on that figure is true for it. **Not even the
@@ -173,6 +178,7 @@ There are more than 300. The ones you will use most:
 | Cash | `free_cash_flow`, `fcf_margin`, `fcf_conversion`, `positive_fcf_years_5y` |
 | Price moves | `return_6m`, `return_12_1`, `high_52w_proximity`, `volatility_1y` |
 | Scores and ranks | `piotroski_f`, `altman_z`, `beneish_m`, `composite_rank`, `magic_formula_rank` |
+| Trading, [on your own crible](#fields-of-your-own-crible) | `avg_turnover_eur`, `price_age_days` |
 
 There are no short names: P/E is `price_to_earnings_ratio`, not `pe`. Mistype one, and crible proposes the
 closest.
@@ -184,6 +190,30 @@ The eleven sectors are `'Communication Services'`, `'Consumer Discretionary'`, `
 The complete list is in the builder's field menu, in **Columns**, and printed by `crible fields`. What each
 one means: the [glossary](glossary.md) for the common ones, [INDICATORS.md](../INDICATORS.md) for the
 formulas.
+
+## Fields of your own crible
+
+Six fields are not in the published dataset. Your own crible works them out when it reads the data, so they work on
+the web page you host, the command line, the API and with agents, but **not on the hosted screener**.
+
+| Field | What it is | What it needs |
+|---|---|---|
+| `avg_turnover_eur` | What changes hands in a day, in euros, on average over 30 days | The [complete dataset](../run/keeping-data-fresh.md#light-or-complete). If you crawl, see [below](../run/keeping-data-fresh.md#the-turnover-when-you-crawl) |
+| `price_age_days` | The age of the price in days | Nothing |
+| `invest_signal` | [Thirteen checks in one word](scores.md#the-invest-signal-thirteen-checks-in-one-word) | Nothing |
+| `insider_net_eur_90d`, `insider_buyers_90d`, `short_interest` | [Insiders and short sellers](swedish-stocks.md#insiders-and-short-sellers) in Sweden | `crible fetch-fi`, run in the last 7 days |
+
+This leaves out shares that hardly trade and prices that are too old:
+
+```sql
+piotroski_f >= 7 AND avg_turnover_eur >= 100000 AND price_age_days <= 7
+```
+
+- A field without its source gives `unknown field`, not an empty result.
+- `avg_turnover_eur` is as old as the list of market values it is read from. It is empty where that list does not
+  have the listing, and for a few currencies
+  without a rate from the ECB, such as the pesos of Chile and Argentina. A filter on it removes those.
+- They exist for the latest year only.
 
 ## Limits
 

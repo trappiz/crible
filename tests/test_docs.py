@@ -232,6 +232,7 @@ def test_a_rank_of_80_is_not_called_the_top_fifth():
     percentiles: fewer than one company in five reaches 80."""
     lines = (DOCS / "guide" / "presets.md").read_text(encoding="utf-8").splitlines()
     assert [line.split("`")[1] for line in lines if "top fifth" in line] == ["top-momentum"]
+    assert [p.id for p in PRESETS.values() if "quintile" in p.description] == ["top-momentum"]
 
 
 def test_every_preset_is_in_the_guide():
@@ -247,10 +248,12 @@ def test_every_preset_is_in_the_guide():
 def types(tmp_path_factory) -> dict[str, str]:
     """Field → kind, of a snapshot the engine computed. The columns it takes
     from the list of companies and from the exchange rates are empty in that
-    one: they get a value here, hence their type."""
+    one, and those worked out when it is read are not in it: they get a value
+    here, hence their type."""
     import duckdb
 
     from crible.compute.snapshot import UNIVERSE_COLUMNS
+    from crible.derived import DERIVED_FIELDS
     from crible.providers.fx import FX_FIELDS
 
     from tests.test_fr009_presets import _computed_snapshot
@@ -261,6 +264,7 @@ def types(tmp_path_factory) -> dict[str, str]:
         **{name: other.get(name, "text") for name in UNIVERSE_COLUMNS},
         **{f"{name}_eur": 1.0 for name in FX_FIELDS},
         **dict.fromkeys(("reporting_currency", "audited_fields", "missing_inputs"), "text"),
+        **{name: "text" if name == "invest_signal" else 1.0 for name in DERIVED_FIELDS},
     )
     con = duckdb.connect()
     con.register("snapshot", frame)

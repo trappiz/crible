@@ -1,3 +1,5 @@
+[Docs home](README.md) › Running crible
+
 # Single sign-on
 
 crible can ask people to sign in before they see anything. It uses OpenID Connect (OIDC), so
@@ -6,6 +8,9 @@ user names or passwords of its own.
 
 **It is off by default.** If you set none of the variables below, crible has no sign-in, and
 anyone who can reach its port can use it.
+
+This page uses Docker Compose. On Kubernetes the variables are the same: [Ask for a
+sign-in](run/kubernetes.md#ask-for-a-sign-in).
 
 ## Turn it on
 
@@ -139,3 +144,8 @@ you need them too. `docker-compose.yml` does not pass this one: add it to the `a
 | "This account may not open crible" | The lists, and whether the email is verified. |
 | "Sign-in refused", and the log says `ExpiredSignatureError` or `ImmatureSignatureError` | The clocks of the two machines. |
 | Everyone has to sign in again and again | Set `CRIBLE_SESSION_SECRET`. All copies of crible need the same one. |
+
+## Next
+
+- [Security](SECURITY.md) — what crible protects, and what it does not
+- [Run with Docker](run/docker.md) · [Run on Kubernetes](run/kubernetes.md)

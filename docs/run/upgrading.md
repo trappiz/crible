@@ -16,6 +16,8 @@ brew upgrade crible                                        # Homebrew
 uv tool upgrade crible                                     # uv
 ```
 
+On Kubernetes, change the version of the chart: [Upgrade](../../charts/crible/README.md#upgrade).
+
 Your data stays. With `CRIBLE_IMAGE` set to one version, change it first.
 
 ## After an upgrade
@@ -31,6 +33,17 @@ A filter that says `unknown field` with the hint « recompute the snapshot » is
 
 The first compute may rebuild every company, one at a time. `CRIBLE_COMPUTE_WORKERS=4 crible compute` shares
 the work between four processes, at about 1 GB of memory each.
+
+## What the self-hosted extras change
+
+The [first entry of the changelog](../CHANGELOG.md) lists them. Nothing has to be computed again: the new fields are
+worked out when the data is read. What you may notice:
+
+- **Fewer companies are « Favorable ».** The [invest signal](../guide/scores.md#the-invest-signal-thirteen-checks-in-one-word)
+  asks for more figures and no loss, and does not rate Financials and Real Estate any more.
+- **There is still no sign-in** until you [set one up](../SSO.md).
+- **Swedish registers and alerts do nothing** until you put them on a timer: [registers](keeping-data-fresh.md#swedish-registers),
+  [alerts](alerts.md).
 
 ## If several machines share the data
 

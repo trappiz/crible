@@ -41,7 +41,7 @@ secteur…) sont les mêmes sur chaque exercice ; les ratios de cours ne sont qu
 | `zmijewski_score` | Zmijewski distress | ~unbounded | lower · plus bas | `> 0` → distress |
 | `ohlson_o` | Ohlson O-Score | ~unbounded | lower · plus bas | `> 0` → distress |
 | `montier_c` | Montier C-Score | 0–6 | lower · plus bas | `>= 5` → aggressive |
-| `magic_formula_rank` | Greenblatt magic formula | 0–100 | higher · plus haut | `>= 80` → top quintile |
+| `magic_formula_rank` | Greenblatt magic formula | 0–100 | higher · plus haut | `>= 80` → high, under one in five · élevé, moins d'une sur cinq |
 | `graham_number` | Graham intrinsic value | ≥ 0 | — | compare to price |
 | `graham_margin_of_safety` | vs price | ~unbounded | higher · plus haut | `> 0` → below Graham |
 | `ncav` | Net current asset value | ~unbounded | higher · plus haut | `> 0` → net-net candidate |
@@ -223,13 +223,15 @@ magic_formula_rank        = mean( percentile(earnings_yield ↑), percentile(roc
 how cheap they are (earnings yield, EBIT/EV) and how good the business is (return on capital,
 EBIT over tangible capital employed). crible publishes each factor plus a combined 0–100
 `magic_formula_rank`, computed within the company's peer group (region×sector when it holds
-≥ 5 companies, otherwise the whole snapshot). Higher is better; `>= 80` is the top quintile.
+≥ 5 companies, otherwise the whole snapshot). Higher is better. `>= 80` is not the top
+quintile: the rank is an average of two percentiles, so fewer than one company in five reaches it.
 
 **FR** — La *Magic Formula* de Joel Greenblatt (2005) classe les sociétés sur deux facteurs à
 la fois : leur bon marché (earnings yield, EBIT/EV) et la qualité du business (return on
 capital, EBIT sur le capital tangible employé). crible publie chaque facteur plus un
 `magic_formula_rank` combiné 0–100, calculé au sein du groupe de pairs (région×secteur si ≥ 5
-sociétés, sinon tout le snapshot). Plus haut = meilleur ; `>= 80` est le quintile de tête.
+sociétés, sinon tout le snapshot). Plus haut = meilleur. `>= 80` n'est pas le
+quintile de tête : le rang est une moyenne de deux percentiles, moins d'une société sur cinq l'atteint.
 
 > **Caveats · Nuances** — Greenblatt ranks by ordinal position and sums the two ranks; crible
 > uses a percentile-mean (equivalent ordering, native to its rank system). When invested capital

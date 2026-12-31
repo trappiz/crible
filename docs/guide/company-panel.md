@@ -29,6 +29,9 @@ last published price is not from today. It comes from Yahoo Finance, straight or
 it is only shown: no score uses it. A crible you host yourself does not ask for it, so that nobody else learns
 which company you looked at. ([How to turn it on](../run/configuration.md#building-the-web-page).)
 
+Under the title are two buttons: **☆ Add to watchlist**, with room for a note once the company is on it, and
+**Compare**. See [Watchlist and comparison](watchlist-and-compare.md).
+
 ## Summary
 
 The box at the top answers one question: **is it worth reading further?** It adds nothing new. It counts the
@@ -39,10 +42,13 @@ for every company.
 
 | Signal | When |
 |---|---|
-| **Not enough data** | fewer than 5 of the 13 checks can be made |
+| **Not rated** | the company is in Financials or Real Estate, or fewer than 5 of the 13 checks can be made |
 | **Unfavorable** | Piotroski F, Altman Z, Zmijewski or Ohlson O is on the bad side; or two checks or more fail |
-| **Favorable** | no check fails, one warning at most, at least 60 % of the checks that can be made pass, and the composite rank, when there is one, is 55 or more |
+| **Favorable** | no check fails, one warning at most, at least 8 checks can be made and 60 % of them pass, no known loss, and the composite rank, when there is one, is 55 or more |
 | **Mixed** | everything else |
+
+The line next to it gives the reason. [Why the rule is strict, and how to filter on
+it](scores.md#the-invest-signal-thirteen-checks-in-one-word).
 
 **The big number** is the composite rank, from 0 to 100. It compares the company with its peers, and the higher
 the better: 50 is ordinary, 80 is rare. The line under it names those peers. The bars beside it show the ranks
@@ -59,9 +65,41 @@ it is made of, plus the magic formula, which is apart. See [the ranks](scores.md
 « 5 ✓ 0 ✗ 1 ! 1 — · of 7 » reads: five pass, none fails, one warning, one is not known. What is missing from
 the count is in the middle, neither good nor bad. The small line is the Piotroski score over the years.
 
+For **banks, insurers and property companies**, Altman Z, Zmijewski and Ohlson O are not counted, and have no mark
+in the panel: these models were not made for them. The table of results still shows the mark.
+
 **The list below** says in words what failed or needs care, six points at most. **view** jumps to the table.
 
 When fewer than 5 checks can be made, a note says why the data is thin.
+
+## Trading
+
+_Only on your own crible._ Can the shares be bought and sold, and is the price recent?
+
+| Line | In plain words |
+|---|---|
+| Avg daily turnover (EUR, 30d) | What changes hands in a day, in euros. Little of it, and even a modest order moves the price. Not in the light dataset, and [to be fetched](../run/keeping-data-fresh.md#the-turnover-when-you-crawl) if you crawl |
+| Price age (days) | How old the price is. Old, and every ratio that uses it is off |
+| Insider net buying, insiders buying, reported short positions | Swedish companies only, once you have turned them on: [Insiders and short sellers](swedish-stocks.md#insiders-and-short-sellers) |
+
+## Among its peers
+
+_Only on your own crible._ A margin of 8 % says nothing alone. Here it stands next to the companies of the same
+region and sector.
+
+- **median** is the middle one: half of the group has less, half has more.
+- **percentile** is the share of the group with a lower figure. 90 means that about 90 % have less.
+- **n** is how many companies of the group have the figure. With fewer than 5, there is no median.
+
+**A high percentile is not always good.** For margins and returns, more is better as a rule. For a P/E or a debt,
+90 means more expensive, or more in debt, than most. That is why this table has no ✓ and no ✗.
+
+There are eleven figures: three prices (P/E, P/B, EV/EBITDA), three margins, two returns, two for debt and the
+growth of sales. There are no amounts, since they are in different currencies. Each company counts once, with its
+latest year, which can be an old one.
+
+The section is absent when the group has fewer than 5 companies. For other figures or another group, use
+[`crible stats`](../run/cli.md#compare-a-company-with-its-peers).
 
 ## Statements
 
@@ -110,6 +148,34 @@ more debt is not good news. The two « CAGR (3y) » lines are the average growth
 hides one lucky year.
 
 A growth from a loss, or from zero, is empty: it would mean nothing.
+
+## Growth implied by the market value
+
+A share price holds a bet on the future. This section turns the question around. Not « what is the company
+worth? » but **« how fast must its free cash grow for today's price to be right? »** Then you judge whether that is
+likely.
+
+An example with round numbers. A company is worth 10 billion and makes 400 million of free cash a year. With the
+usual settings, the answer is about **+11 % a year for ten years**, then 2 % a year for ever. If its sales grew by 3
+% a year until now, the price expects a lot. If they grew by 15 %, it expects less than the company has done.
+
+The table under it shows the growth of the past, to compare. You choose two numbers:
+
+| Setting | Usual | Meaning |
+|---|---|---|
+| **Discount rate** | 10 % | What you want to earn a year for the risk you take. Higher, and the price asks for more growth |
+| **Terminal growth** | 2 % | The growth after the ten years, for ever. Close to that of prices in general |
+
+They are guesses, and the answer moves a lot with them: in the example, it is +7 % with a rate of 8 %, and +15 % with
+12 %. Try a few. Your browser remembers them.
+
+**It is arithmetic, not a forecast**, and there is no good or bad mark. It leaves changes in debt aside, and one
+unusual year of cash makes the answer useless: look at several years of free cash flow first.
+
+There is **no answer** for banks, insurers and property companies, for a company whose free cash is zero or
+negative, when the price is more than 30 days old, when a currency or the sector is not known, or when the growth
+would be outside -50 % to +50 % a year. The panel says which. You cannot filter on it: it is worked out in the
+page. [The formula](../INDICATORS.md#implied-growth-company-drawer--croissance-implicite-tiroir-société).
 
 ## Momentum
 
@@ -169,5 +235,6 @@ The search box knows every listing, even those without accounts yet.
 ## Next
 
 - [Understanding the scores](scores.md) — the ideas behind the names
+- [Watchlist and comparison](watchlist-and-compare.md) — keep it, or set it against others
 - [Glossary](glossary.md) — every ratio in one sentence
 - [Indicators and scores](../INDICATORS.md) — the formulas

@@ -77,10 +77,13 @@ All of them are optional: see [Settings](configuration.md). Two are worth a look
 
 ## Keep it private
 
-crible has **no login**. Whoever reaches the port can use it. It is made for one person on a private network:
+**crible asks for no sign-in unless you turn it on.** Until then, whoever reaches the port can use it. It is made for
+one person on a private network:
 
 - **Do not open port 8000 to the internet.** Put crible behind your reverse proxy or your VPN.
 - To allow this machine only, set `CRIBLE_PORT=127.0.0.1:8000`.
+- To ask who is there, turn on [single sign-on](../SSO.md) with a provider of yours, such as Pocket-ID or Authelia.
+  It does not replace https: keep a reverse proxy in front.
 
 [Security](../SECURITY.md) says what is protected and what is not.
 
@@ -111,4 +114,6 @@ docker compose down -v    # deletes the data too
 
 - [Keep the data fresh](keeping-data-fresh.md) — what the crawler does, and the other ways
 - [Run on a NAS](nas.md) — the same on a small server
+- [Alerts](alerts.md) — a message when a screen changes
+- [Run on Kubernetes](kubernetes.md) — the same with a Helm chart
 - [Upgrade](upgrading.md) — move to a new version

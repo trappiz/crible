@@ -107,11 +107,17 @@ example. It works on the hosted screener and on your own.
 - **It is off until you set it up**, and nothing of it is loaded before.
 - **It is encrypted on your device first**, by [localkeep](https://github.com/maxgfr/localkeep). The storage
   only sees unreadable data.
-- **Only saved presets go there.** Recent filters, the theme and the settings of the company panel stay on
-  each device.
+- **Only saved presets go there.** The [watchlist](watchlist-and-compare.md) and its notes, recent filters, the
+  theme and the settings of the company panel stay on each device.
 - **Changed on two devices at once?** One version shows, and the panel keeps the other for you.
 - **The setup code** that connects another device holds the access to your storage and the key. Keep it as you
   would a password.
+
+## Hear about changes
+
+A preset can also be followed: [an alert](../run/alerts.md) tells you which companies are new in it. That needs your
+own crible or the command line. An alert takes the name of a preset from this page. For one that you saved
+yourself, give it the filter, because saved presets live in the browser.
 
 ## Next
 

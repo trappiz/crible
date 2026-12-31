@@ -6,7 +6,7 @@ Go from a list of thousands of companies to a handful worth reading about, in fi
 
 The quickest way is the [hosted screener](https://crible.maxgfr.fr/): the same crible, running in your
 browser, with nothing to install and no account. To have your own, see [Run with Docker](../run/docker.md).
-Everything below is the same on both.
+Everything on this page is the same on both.
 
 > crible is a tool to read companies' accounts. It does not give investment advice. A screen gives you a list
 > to start reading from; what you do next is your own judgement.
@@ -79,6 +79,8 @@ price chart. [The company panel](company-panel.md) explains each part.
 - **Share or bookmark**: the address of the page holds your filter and the order of the rows.
 - **Save it**: in **Presets**, type a name in « Save current query as… ». See [saving your
   own](presets.md#save-your-own).
+- **Follow a company**: press **☆** in front of it. **Watchlist** shows all of them, and you can write down why:
+  see [the watchlist](watchlist-and-compare.md#the-watchlist).
 - **Export**: « Export all results (CSV) » makes a file for a spreadsheet, up to 10,000 rows, with the columns
   you see.
 
@@ -92,9 +94,11 @@ price chart. [The company panel](company-panel.md) explains each part.
 | `Esc` | Close the company, or a menu |
 
 The theme (dark, [light](../img/screener-light.png), or the one of your system) is under **Status**, and on the buttons at the top right.
+Too small to read? **Status** has [larger text and other colours](appearance.md) too.
 
 ## Next
 
 - [Writing filters](screening.md) — learn the language with examples
 - [The company panel](company-panel.md) — what you see when you open a company
 - [Understanding the scores](scores.md) — what the numbers with people's names mean
+- [Smaller Swedish companies](swedish-stocks.md) — a longer example, from the question to the reading

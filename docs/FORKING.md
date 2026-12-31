@@ -1,3 +1,5 @@
+[Docs home](README.md) › Project
+
 # Run the workflows in your own copy
 
 The same workflow files run in the source repository and in your copy. You
@@ -87,6 +89,8 @@ To run it with compose, put the image in `.env`. Here the tag is part of the nam
 ```bash
 CRIBLE_IMAGE=ghcr.io/<owner>/crible:latest
 ```
+
+On Kubernetes, give it to the chart: [The image of your fork](run/kubernetes.md#the-image-of-your-fork).
 
 ### An image of a branch
 
@@ -181,3 +185,8 @@ The jobs `docker` and `docker-main` of `release.yml` give the name as an output:
 `${{ needs.docker.outputs.image }}`. The tests in `tests/test_portable_workflows.py`
 check that no owner is written in a workflow and that every publishing job has its
 switch.
+
+## Next
+
+- [Contributing](CONTRIBUTING.md) — tests, style, and how the source repository makes its releases
+- [Run on Kubernetes](run/kubernetes.md) — use the image of your copy

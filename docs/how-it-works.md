@@ -34,6 +34,11 @@ flowchart LR
 4. **Read.** The web page, the command line, the API and agents all run the same filter language on that file,
    with [DuckDB](https://duckdb.org). They never write, and a screen of everything takes milliseconds.
 
+A few fields are worked out at that last step, when your own crible reads the snapshot: the turnover, the age of the
+price, the invest signal, and the [Swedish registers](guide/swedish-stocks.md#insiders-and-short-sellers) once you
+fetch them. So they work on the published dataset without computing it again, and the hosted screener, which reads the
+files itself, does not have them.
+
 ## The data
 
 - **The list**: [FinanceDatabase](https://github.com/JerBouma/FinanceDatabase), 151,170 listings in 117
@@ -78,12 +83,14 @@ flowchart LR
   10,000 companies) and the European companies that file in ESEF, and grow with a crawl that begins with the
   CAC 40 and the DAX 40. Where Yahoo has given no price, only the figures that need none are there.
 - **Daily prices** for about the last 400 days, worldwide, for the chart in the company panel.
-- **Private.** Saved presets and settings stay in your browser, unless you choose [a storage of your
-  own](guide/presets.md#keep-them-on-your-own-storage). One exception: when you open a company whose price is
+- **Private.** Saved presets, the watchlist and settings stay in your browser. Saved presets can leave it if you
+  choose [a storage of your own](guide/presets.md#keep-them-on-your-own-storage). One exception: when you open a company whose price is
   not from today, the page asks Yahoo for a recent quote, directly or through a public relay, which then sees
   the symbol.
 
-Nothing is held back from those who host crible themselves: it is the same code.
+Nothing is held back from those who host crible themselves: it is the same code, and it has more there. [Among its
+peers](guide/company-panel.md#among-its-peers), the [fields above](guide/screening.md#fields-of-your-own-crible), alerts
+and the sign-in need a crible of your own.
 
 ## How it is built
 

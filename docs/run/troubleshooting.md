@@ -33,6 +33,40 @@ us](https://github.com/maxgfr/crible/issues/new/choose).
 
 **No price chart** — No series is known for this listing, or you have the light dataset, which has none.
 
+**`unknown field` for `avg_turnover_eur`, `invest_signal`, `insider_buyers_90d`…** — These come [from your own
+crible](../guide/screening.md#fields-of-your-own-crible), and each needs its source. The hosted screener has none of them,
+the light dataset has no turnover, and the Swedish ones disappear 7 days after the last `crible fetch-fi`.
+
+**« Among its peers » or « Trading » is not in the panel** — They need your own crible. « Among its peers » also needs at
+least 5 companies in the same region and sector.
+
+**The invest signal says « Not rated »** — A bank, an insurer or a property company, or too few figures:
+[why](../guide/scores.md#the-invest-signal-thirteen-checks-in-one-word).
+
+**My watchlist is empty** — It is in the browser where you made it. Another browser, a private window or another address
+of the same crible has its own. [Move it with a file](../guide/watchlist-and-compare.md#it-lives-in-this-browser).
+
+## Alerts
+
+**No message comes** — Run the command by hand with `--dry-run`. « No change » is not sent. If the data is old, nothing can
+change: look at `crible status`.
+
+**A change was never sent** — Somebody ran the same alert without `--dry-run` and without the address. That run counted.
+
+**`the alert could not be sent`** — The number after it is the answer of the server: 401 or 403 is a login, 404 a wrong
+address. crible does not print the address, since it may be a secret. The next run tries again.
+
+**`the registers could not be read`** (`fetch-fi`) — Finansinspektionen does not answer, or changed its page. The last
+figures stay until they are 7 days old. Try again tomorrow.
+
+## Sign-in
+
+**crible does not start since I set it up**, **« This account may not open crible »** and the others: see [When it does not
+work](../SSO.md#when-it-does-not-work).
+
+**My script gets a 401** — With the sign-in on, the API is for signed-in browsers only: [no API
+keys](../SSO.md#what-it-does-not-do).
+
 ## Data
 
 **`already contains a dataset`** — `bootstrap` never replaces your data unasked. Read [Replace what you
@@ -78,6 +112,10 @@ is](docker.md#with-data-at-once-or-not).
 
 **`ingest` is « unhealthy »** — It has not reported for two hours. Look at `docker compose logs ingest`, then
 `docker compose restart ingest`: it goes on where it was.
+
+## Kubernetes
+
+See [When something is wrong](kubernetes.md#when-something-is-wrong) on that page.
 
 ## The hosted screener
 
