@@ -1,7 +1,8 @@
-"""FR-006 — the HTTP API. No auth by design (single self-hosted operator,
-ADR-0002); user input can only produce 2xx/4xx, never a 5xx (DSL errors are
-422 with position + hint; a fresh install screens to an empty set with a hint).
-Serves the built SPA when ui/dist exists."""
+"""FR-006 — the HTTP API. No auth unless the operator turns on single sign-on
+(crible.api.auth): a single self-hosted operator, ADR-0002. User input can only
+produce 2xx/4xx, never a 5xx (DSL errors are 422 with position + hint; a fresh
+install screens to an empty set with a hint). Serves the built SPA when ui/dist
+exists."""
 
 from __future__ import annotations
 
@@ -12,12 +13,14 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Literal
 
+import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from crible import store
+from crible.api import auth
 from crible.dsl.parser import DslError
 from crible.presets import PRESETS
 from crible.dataset import is_light
@@ -39,7 +42,8 @@ class ScreenRequest(BaseModel):
     listings: Listings = "all"
 
 
-def create_app() -> FastAPI:
+def create_app(oidc_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
+    """`oidc_transport` stands in for the network to the identity provider (tests)."""
     app = FastAPI(title="crible", docs_url="/api/docs", openapi_url="/api/openapi.json")
 
     def runtime() -> Runtime:
@@ -220,6 +224,8 @@ def create_app() -> FastAPI:
         return {"ok": True}
 
     import os
+
+    auth.install(app, os.environ, oidc_transport)
 
     # container: WORKDIR /app holds ui/dist (Dockerfile); dev: repo root cwd
     dist = Path(os.environ.get("CRIBLE_UI_DIST", "ui/dist"))
