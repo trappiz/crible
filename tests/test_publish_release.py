@@ -790,7 +790,9 @@ def test_a_job_that_publishes_works_on_the_head_of_main(workflow) -> None:
     event it restored a dataset newer than itself, and published it without
     the stores it did not know."""
     steps = _publishing_steps(workflow)
-    assert steps[0]["uses"].startswith("actions/checkout@") and steps[0]["with"]["ref"] == "main"
+    assert steps[0]["uses"].startswith("actions/checkout@")
+    # the name of a branch, main here: its head when the job starts
+    assert steps[0]["with"]["ref"] == "${{ github.event.repository.default_branch || 'main' }}"
     (export,) = [step["run"] for step in steps if "export-site" in step.get("run", "")]
     assert export.startswith('GITHUB_SHA="$(git rev-parse HEAD)" ')
 

@@ -47,11 +47,14 @@ concurrency:
   queue: max
 
 jobs:
+  # on, except in a fork: docs/FORKING.md. Started by hand, it always runs
   version:
     if: >-
       (github.event_name == 'workflow_dispatch' && inputs.cli_tag == '') ||
       (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.event == 'push')
+       github.event.workflow_run.event == 'push' &&
+       (vars.CRIBLE_RELEASE == 'true' ||
+        (vars.CRIBLE_RELEASE != 'false' && !github.event.repository.fork)))
     runs-on: ubuntu-latest
     outputs:
       released: ${{ steps.psr.outputs.released }}
@@ -60,7 +63,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: main # like the trigger, and semantic-release in pyproject.toml
           # semantic-release walks the history since the last v* tag
           fetch-depth: 0
       # semantic-release itself stops when main moved after this checkout
@@ -115,6 +118,10 @@ jobs:
     needs: version
     if: needs.version.outputs.released == 'true'
     runs-on: ubuntu-latest
+    # for a job that needs the name. GitHub empties an output that holds the text
+    # of a secret: this is why REGISTRY_USERNAME may be a variable
+    outputs:
+      image: ${{ steps.image.outputs.image }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -125,37 +132,47 @@ jobs:
       # image must say it was built from the TAGGED commit it actually holds
       - id: rev
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Name of the image
+        id: image
+        env:
+          CRIBLE_IMAGE: ${{ vars.CRIBLE_IMAGE }}
+          CRIBLE_IMAGE_PLATFORMS: ${{ vars.CRIBLE_IMAGE_PLATFORMS }}
+          HAS_USERNAME: ${{ (vars.REGISTRY_USERNAME || secrets.REGISTRY_USERNAME) != '' }}
+          HAS_PASSWORD: ${{ secrets.REGISTRY_PASSWORD != '' }}
+        run: bash scripts/docker-image.sh >> "$GITHUB_OUTPUT"
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          registry: ${{ steps.image.outputs.registry }}
+          username: ${{ vars.REGISTRY_USERNAME || secrets.REGISTRY_USERNAME || github.actor }}
+          password: ${{ secrets.REGISTRY_PASSWORD || secrets.GITHUB_TOKEN }}
       - name: Tags that may move to this release
         id: moving
         env:
-          IMAGE: ghcr.io/${{ github.repository }}
+          IMAGE: ${{ steps.image.outputs.image }}
         run: |
           latest="$(bash scripts/docker-tag-forward.sh "$IMAGE:latest" HEAD)"
           echo "latest=$latest" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          platforms: linux/amd64,linux/arm64
+          platforms: ${{ steps.image.outputs.platforms }}
           push: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
           tags: |
-            ghcr.io/${{ github.repository }}:${{ needs.version.outputs.tag }}
+            ${{ steps.image.outputs.image }}:${{ needs.version.outputs.tag }}
             ${{ steps.moving.outputs.latest }}
           labels: |
-            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.description=Self-hosted fundamental stock screener
             org.opencontainers.image.version=${{ needs.version.outputs.version }}
             org.opencontainers.image.revision=${{ steps.rev.outputs.sha }}
             org.opencontainers.image.licenses=MIT
 
+  # in a fork as well: with releases off, `version` is skipped, !cancelled() lets
+  # this job run, and `latest` is its own
   docker-main:
     needs: version
     if: >-
@@ -164,6 +181,8 @@ jobs:
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.image.outputs.image }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -171,17 +190,25 @@ jobs:
           fetch-depth: 0 # the order of the commits decides on the moving tags
       - id: sha
         run: echo "short=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Name of the image
+        id: image
+        env:
+          CRIBLE_IMAGE: ${{ vars.CRIBLE_IMAGE }}
+          CRIBLE_IMAGE_PLATFORMS: ${{ vars.CRIBLE_IMAGE_PLATFORMS }}
+          HAS_USERNAME: ${{ (vars.REGISTRY_USERNAME || secrets.REGISTRY_USERNAME) != '' }}
+          HAS_PASSWORD: ${{ secrets.REGISTRY_PASSWORD != '' }}
+        run: bash scripts/docker-image.sh >> "$GITHUB_OUTPUT"
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          registry: ${{ steps.image.outputs.registry }}
+          username: ${{ vars.REGISTRY_USERNAME || secrets.REGISTRY_USERNAME || github.actor }}
+          password: ${{ secrets.REGISTRY_PASSWORD || secrets.GITHUB_TOKEN }}
       - name: Tags that may move to this commit
         id: moving
         env:
-          IMAGE: ghcr.io/${{ github.repository }}
+          IMAGE: ${{ steps.image.outputs.image }}
           RELEASED: ${{ needs.version.outputs.released }}
         run: |
           main="$(bash scripts/docker-tag-forward.sh "$IMAGE:main" HEAD)"
@@ -193,16 +220,16 @@ jobs:
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          platforms: linux/amd64,linux/arm64
+          platforms: ${{ steps.image.outputs.platforms }}
           push: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
           tags: |
-            ghcr.io/${{ github.repository }}:sha-${{ steps.sha.outputs.short }}
+            ${{ steps.image.outputs.image }}:sha-${{ steps.sha.outputs.short }}
             ${{ steps.moving.outputs.main }}
             ${{ steps.moving.outputs.latest }}
           labels: |
-            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.description=Self-hosted fundamental stock screener
             org.opencontainers.image.revision=${{ github.event.workflow_run.head_sha }}
             org.opencontainers.image.licenses=MIT

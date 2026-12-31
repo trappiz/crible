@@ -187,6 +187,14 @@ def test_the_deploy_attaches_the_published_data(github, tmp_path) -> None:
     assert '"snapshot_symbols": 7' in (tmp_path / "summary.md").read_text()
 
 
+def test_a_site_can_show_the_dataset_of_another_repository(github, tmp_path) -> None:
+    server = github([200])
+    command = ["bash", str(ROOT / SCRIPT), "site-data.tar.gz", "site-data.tar.gz"]
+    for repository, asked in (("source/crible", "source/crible"), ("", "owner/repo")):
+        assert _run(command, server.url, tmp_path, DATA_REPOSITORY=repository).returncode == 0
+        assert server.seen[-1] == f"/{asked}/releases/download/data-latest/site-data.tar.gz"
+
+
 def test_the_refresh_restores_the_published_data(github, tmp_path) -> None:
     done = _refresh(github([200]).url, tmp_path)
     assert done.returncode == 0, done.stderr

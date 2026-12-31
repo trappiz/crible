@@ -21,6 +21,8 @@ services:
       - crible-data:/data
     environment:
       CRIBLE_DATA_DIR: /data
+      # the repository whose published dataset `crible bootstrap` restores
+      CRIBLE_DATA_REPO: ${CRIBLE_DATA_REPO:-maxgfr/crible}
       CRIBLE_BUDGET_PER_HOUR: ${CRIBLE_BUDGET_PER_HOUR:-330}
       CRIBLE_BOOTSTRAP_SAMPLE: ${CRIBLE_BOOTSTRAP_SAMPLE:-}
       # SEC fair-access: naming the operator (+ contact email) is polite and
@@ -52,6 +54,8 @@ services:
       - crible-data:/data
     environment:
       CRIBLE_DATA_DIR: /data
+      # the repository whose published dataset `crible bootstrap` restores
+      CRIBLE_DATA_REPO: ${CRIBLE_DATA_REPO:-maxgfr/crible}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/healthz', timeout=3).status==200 else 1)"]
       interval: 15s

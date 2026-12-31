@@ -48,6 +48,11 @@ concurrency:
 
 jobs:
   refresh:
+    # on, except in a fork: docs/FORKING.md. Started by hand, it always runs
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (vars.CRIBLE_DATA_PIPELINE == 'true' ||
+       (vars.CRIBLE_DATA_PIPELINE != 'false' && !github.event.repository.fork))
     runs-on: ubuntu-latest
     timeout-minutes: 300
     env:
@@ -55,13 +60,17 @@ jobs:
       # SEC fair-access: a declared operator + contact email. The UA must NOT
       # contain a URL — the SEC Akamai WAF 403s any User-Agent with an http(s)
       # link, which silently killed the whole EDGAR layer (diagnosed 2026-07-14).
-      CRIBLE_SEC_USER_AGENT: "crible maxgolfier@gmail.com"
+      # The address is this project's own: a copy names itself, or nobody.
+      CRIBLE_SEC_USER_AGENT: >-
+        ${{ vars.CRIBLE_SEC_USER_AGENT ||
+        (github.repository == 'maxgfr/crible' && 'crible maxgolfier@gmail.com') ||
+        'crible-screener' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # the job may have waited for hours behind another publisher: the code
           # of the event would then be older than the dataset it restores
-          ref: main
+          ref: ${{ github.event.repository.default_branch || 'main' }}
 
       - name: Complete or undo an interrupted publish
         env:
