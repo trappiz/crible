@@ -202,9 +202,11 @@ straight onto a Synology NAS, Unraid, or any Docker host:
    volume persists the Parquet snapshot across restarts.
 3. Point your reverse proxy (or the NAS's) at the `api` container.
 
-> **Deploy on a private network.** The API ships **without authentication** — it's designed for
-> single-user, private-LAN or reverse-proxied use. Do **not** publish port 8000 straight to the
-> public internet; put it behind your reverse proxy / VPN, or bind it to loopback. (OWASP A05.)
+> **Deploy on a private network.** The API ships **without authentication** unless you turn it on:
+> it's designed for single-user, private-LAN or reverse-proxied use. Do **not** publish port 8000
+> straight to the public internet; put it behind your reverse proxy / VPN, or bind it to loopback.
+> (OWASP A05.) To make people sign in first, set up [single sign-on](docs/SSO.md) with your own
+> OpenID Connect provider (Pocket-ID, Authelia, Authentik, Keycloak), and keep https in front.
 
 ## Surfaces
 
@@ -327,7 +329,7 @@ golden vectors. The keyless data-sourcing approach and the two dataset tiers are
 
 All docs live in [`docs/`](docs/) ([index](docs/README.md)) — the
 [indicators & scores reference](docs/INDICATORS.md) (formulas + interpretation, EN/FR), the
-[public-data audit](docs/DATA-SOURCES.md), plus [contributing](docs/CONTRIBUTING.md),
+[public-data audit](docs/DATA-SOURCES.md), [single sign-on](docs/SSO.md), plus [contributing](docs/CONTRIBUTING.md),
 [security](docs/SECURITY.md) and the [changelog](docs/CHANGELOG.md).
 
 ## Development
