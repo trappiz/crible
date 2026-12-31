@@ -569,6 +569,19 @@ def test_the_lists(make, provider, claims, allowed) -> None:
     assert is_in(client) is allowed
 
 
+@pytest.mark.parametrize(
+    ("listed", "lookalike"),
+    [
+        ("jason@example.com", "ja\u017fon@example.com"),  # long s
+        ("mike@example.com", "mi\u212ae@example.com"),  # kelvin sign
+        ("strasse@example.com", "stra\u00dfe@example.com"),
+    ],
+)
+def test_a_lookalike_address_is_another_person(make, provider, listed, lookalike) -> None:
+    provider.claims = {"email": lookalike, "email_verified": True}
+    assert sign_in(make(CRIBLE_OIDC_ALLOWED_EMAILS=listed), provider).status_code == 403
+
+
 def test_the_groups_scope_is_asked_for_only_when_needed(make) -> None:
     def scope(**settings: str) -> str:
         location = make(**settings).get("/auth/login").headers["location"]
@@ -676,6 +689,26 @@ def test_the_down_provider_at_the_callback(make, provider) -> None:
     state = start(client, provider)
     provider.down = True
     assert client.get("/auth/callback", params={"code": "c", "state": state}).status_code == 503
+
+
+@pytest.mark.parametrize(
+    ("issuer", "ca_file"),
+    [
+        (ISSUER, "missing.pem"),
+        (ISSUER, "garbage.pem"),
+        ("https://xn--.example.com", None),  # not a host name: nothing is looked up
+    ],
+)
+def test_a_network_setting_that_is_wrong_is_a_page_too(make, monkeypatch, tmp_path, issuer, ca_file) -> None:
+    make(CRIBLE_OIDC_ISSUER=issuer)
+    (tmp_path / "garbage.pem").write_text("not a certificate")
+    if ca_file:
+        monkeypatch.setenv("SSL_CERT_FILE", str(tmp_path / ca_file))
+    for proxy in ("HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"):
+        monkeypatch.delenv(proxy, raising=False)
+    client = TestClient(create_app(), base_url=PUBLIC)  # the real transport
+    response = client.get("/auth/login")
+    assert response.status_code == 503 and "does not answer" in response.text
 
 
 def test_new_keys_are_fetched_but_not_at_every_try(make, provider, monkeypatch) -> None:

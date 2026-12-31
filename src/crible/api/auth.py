@@ -17,6 +17,7 @@ import html
 import json
 import logging
 import secrets
+import string
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -75,6 +76,7 @@ PUBLIC_PATHS = frozenset(
 )
 # the interface acts on this header only, never on the 401 of a proxy in front
 SIGN_IN_HEADER = {"X-Crible-Sign-In": "required"}
+_LOWER = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
 
 
 class AuthConfigError(ValueError):
@@ -155,6 +157,13 @@ def _list(env: Mapping[str, str], name: str) -> frozenset[str]:
     return entries
 
 
+def _fold(email: str) -> str:
+    """Capitals do not count in an address, but only A to Z: casefold() also
+    turns letters such as the long s into plain ones, so someone else's address
+    would pass for one on the list."""
+    return email.translate(_LOWER)
+
+
 def settings_from_env(environ: Mapping[str, str]) -> Settings | None:
     """None when nothing is set. Anything else is complete and valid, or raises."""
     env = {
@@ -182,7 +191,7 @@ def settings_from_env(environ: Mapping[str, str]) -> Settings | None:
     if urlsplit(public_url).path:
         raise AuthConfigError("CRIBLE_PUBLIC_URL must have no path: crible is served at the root of a host")
 
-    emails = frozenset(e.casefold() for e in _list(env, "CRIBLE_OIDC_ALLOWED_EMAILS"))
+    emails = frozenset(_fold(e) for e in _list(env, "CRIBLE_OIDC_ALLOWED_EMAILS"))
     if any("@" not in e for e in emails):
         raise AuthConfigError("CRIBLE_OIDC_ALLOWED_EMAILS takes full addresses, separated by commas")
     groups = _list(env, "CRIBLE_OIDC_ALLOWED_GROUPS")
@@ -406,7 +415,8 @@ class Provider:
                     url,
                     **{**request, "headers": {"Accept": "application/json", **request.get("headers", {})}},
                 )
-        except (httpx.HTTPError, httpx.InvalidURL) as exc:
+        # OSError: SSL_CERT_FILE cannot be used. UnicodeError: not a host name
+        except (httpx.HTTPError, httpx.InvalidURL, OSError, UnicodeError) as exc:
             raise SignInError(
                 503,
                 "The identity provider does not answer",
@@ -625,7 +635,7 @@ def is_allowed(settings: Settings, claims: dict) -> bool:
     # an address nobody checked could be typed in by anyone. Some providers
     # write the boolean as text
     if isinstance(email, str) and claims.get("email_verified") in (True, "true"):
-        if email.casefold() in settings.allowed_emails:
+        if _fold(email) in settings.allowed_emails:
             return True
     if isinstance(groups, str):
         groups = [groups]
