@@ -182,9 +182,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/tags/${{ needs.version.outputs.tag }}
+      # asked again, not taken from the job docker: GitHub empties an output that
+      # holds the text of a secret, and the chart would run an image nobody pushed
+      - name: Name of the image
+        id: image
+        env:
+          CRIBLE_IMAGE: ${{ vars.CRIBLE_IMAGE }}
+          CRIBLE_IMAGE_PLATFORMS: ${{ vars.CRIBLE_IMAGE_PLATFORMS }}
+          HAS_USERNAME: ${{ (vars.REGISTRY_USERNAME || secrets.REGISTRY_USERNAME) != '' }}
+          HAS_PASSWORD: ${{ secrets.REGISTRY_PASSWORD != '' }}
+        run: bash scripts/docker-image.sh >> "$GITHUB_OUTPUT"
       - name: Package the chart
         env:
-          CRIBLE_IMAGE: ${{ needs.docker.outputs.image }}
+          CRIBLE_IMAGE: ${{ steps.image.outputs.image }}
           VERSION: ${{ needs.version.outputs.version }}
         run: bash scripts/package-chart.sh "$VERSION" "$GITHUB_REPOSITORY" dist
       - name: Push the chart
