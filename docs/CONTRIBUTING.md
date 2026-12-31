@@ -20,6 +20,13 @@ you need.
 3. **Tests first.** The suite is FR-tagged (`tests/test_fr004_dsl.py` proves
    FR-004, and so on — the FR id is the requirement label). New behavior comes
    with a test that fails without it.
+4. **A feature comes with its page.** What a user can see, set or run is
+   documented in the same pull request, in the page of [the docs](README.md)
+   where they would look for it, and a new page gets its line there. Plain
+   words, short sentences. `tests/test_docs.py` checks that links lead
+   somewhere, that every page can be reached, that every `CRIBLE_*` variable is
+   in [the settings](run/configuration.md), and that the examples are valid: a
+   ` ```sql ` block holds filters, one per line.
 
 ## Development setup
 

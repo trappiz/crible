@@ -1,5 +1,19 @@
 # Indicators & scores reference · Référence des indicateurs
 
+New to these names? [Understanding the scores](guide/scores.md) explains them in simple words. ·
+Ces noms sont nouveaux ? [Understanding the scores](guide/scores.md) les explique simplement (en anglais).
+
+| Theme · Thème | Sections |
+|---|---|
+| **Distress · Détresse** | [Zmijewski score](#1-zmijewski-score--zmijewski_score) · [Ohlson O-Score](#2-ohlson-o-score--ohlson_o) · [Altman Z″](#26-altman-z--altman_z_double_prime) · [Cash runway](#29-cash-runway--cash_runway_years) |
+| **Accounting quality · Qualité des comptes** | [Montier C-Score](#3-montier-c-score--montier_c--6-flags) · [Dechow F-Score](#18-dechow-f-score--dechow_f--7-components--model-1-accounting-core) · [Sloan accruals](#13-sloan-accruals--sloan_accruals) · [Net operating assets](#28-net-operating-assets--net_operating_assets) |
+| **Profitability and growth · Rentabilité et croissance** | [ROIC](#22-roic--roic) · [CROIC](#27-croic--croic) · [Gross profitability](#23-gross-profitability--gross_profitability) · [Gross-margin stability](#31-gross-margin-stability--gross_margin_stability) · [Mohanram G-Score](#17-mohanram-g-score--mohanram_g--6-signals--partial-6-of-8) · [Rule of 40](#12-rule-of-40--rule_of_40) · [3-year CAGR](#20-3-year-cagr--revenue_cagr_3y-net_income_cagr_3y) · [Sustainable growth rate](#30-sustainable-growth-rate--sustainable_growth_rate) |
+| **Cash and margins · Trésorerie et marges** | [EBITDA & margin](#7-ebitda--margin--ebitda-ebitda_margin) · [Free-cash-flow quality](#8-free-cash-flow-quality--fcf_margin-fcf_conversion) · [Free-cash-flow consistency](#25-free-cash-flow-consistency--positive_fcf_years_5y) · [Cash conversion cycle](#10-cash-conversion-cycle--cash_conversion_cycle--operating_cycle) |
+| **Value · Valorisation** | [Greenblatt magic formula](#4-greenblatt-magic-formula--magic_formula_rank-greenblatt_earnings_yield-greenblatt_roc) · [Graham number](#5-graham-number--graham_number-graham_margin_of_safety) · [NCAV / net-net](#6-ncav--net-net--ncav-ncav_to_market_cap) · [PEG ratio](#14-peg-ratio--peg_ratio) · [Net cash to market cap](#32-net-cash-to-market-cap--net_cash_to_market_cap) · [EV / FCF](#33-ev--fcf--ev_to_fcf) |
+| **Return to shareholders · Retour à l'actionnaire** | [Dividend coverage](#9-dividend-coverage--dividend_coverage) · [Dividend payout](#11-dividend-payout--dividend_payout_ratio) · [Shareholder yield](#15-shareholder-yield--shareholder_yield) · [Net share issuance](#24-net-share-issuance--net_share_issuance) |
+| **Price and recent quarters · Cours et trimestres récents** | [Price momentum](#16-price-momentum--return_6m-return_12_1-high_52w_proximity-volatility_1y) · [Trailing twelve months](#19-trailing-twelve-months--ttm_revenue-ttm_net_income-ttm_operating_cashflow-ttm_free_cash_flow-price_to_earnings_ttm-price_to_sales_ttm-ttm_fcf_yield) |
+| **Rules for every column · Règles communes** | [Summary](#summary--récapitulatif) · [Engine conventions (schema 10)](#21-engine-conventions-schema-10--conventions-du-moteur-schéma-10) · [Main listing](#main-listing) |
+
 **EN** — Every score and derived metric crible computes, with its formula (in crible's
 canonical field names), how to read it, and honest caveats. Every value is traceable to
 its inputs, and **a missing input propagates as `NaN` — never imputed**; the snapshot's
@@ -1209,7 +1223,7 @@ names) stay two companies: a company shown twice is better than one hidden.
 
 ## See also · Voir aussi
 
-The three headline scores that predate this set are documented in the code and the main README:
+The three headline scores that predate this set are explained in [the guide](guide/scores.md):
 
 - **Piotroski F** (`piotroski_f`, 0–9) — nine-point fundamental strength score (section 21).
 - **Altman Z** (`altman_z`) — the classic five-ratio bankruptcy Z-Score.

@@ -41,7 +41,7 @@ ENV PYTHONUNBUFFERED=1 \
     PATH="/app/.venv/bin:$PATH"
 # non-root: uid 1000 owns /data (named volumes inherit this on first use;
 # volumes created by images <= v0.1.0 ran as root and need a one-time
-# `chown -R 1000:1000 /data` — see README). --create-home so DuckDB can
+# `chown -R 1000:1000 /data` — see docs/run/upgrading.md). --create-home so DuckDB can
 # cache its extensions (httpfs) under ~/.duckdb.
 RUN useradd --system --uid 1000 --create-home crible \
     && mkdir -p /data && chown crible:crible /data
