@@ -200,6 +200,40 @@ cronJobs:
     args: [export, --preset, piotroski-strong, --out, /data/strong.csv]
 ```
 
+These two fetch the insider trades and short positions of Swedish companies, then send a message
+when a company enters or leaves a screen:
+
+```yaml
+cronJobs:
+  fetch-fi:
+    schedule: "0 9 * * *"
+    timeZone: Europe/Stockholm
+    args: [fetch-fi]
+  swedish-value:
+    schedule: "30 9 * * 1-5"
+    timeZone: Europe/Stockholm
+    args:
+      - alert
+      - swedish-value
+      - "piotroski_f >= 7 AND country = 'SE'"
+    env:
+      - name: CRIBLE_ALERT_URL
+        valueFrom:
+          secretKeyRef:
+            name: crible-ntfy
+            key: url
+```
+
+The address, of an ntfy topic for example, comes from a Secret you make:
+
+```bash
+kubectl -n crible create secret generic crible-ntfy \
+  --from-literal=url='https://ntfy.sh/your-long-topic'
+```
+
+More on [alerts](https://github.com/maxgfr/crible/blob/main/docs/run/alerts.md) and on [the Swedish
+registers](https://github.com/maxgfr/crible/blob/main/docs/guide/swedish-stocks.md#insiders-and-short-sellers).
+
 Each job takes these settings:
 
 | Setting | Default | |
@@ -215,8 +249,8 @@ Each job takes these settings:
 A job that fails is not tried again before its next time. The name of a job has at most
 30 lower-case letters, digits and dashes. `sync` is taken.
 
-A command that downloads or crawls does not go with the nightly sync: the sync replaces the
-whole dataset.
+A command that changes the dataset, such as `ingest`, does not go with the nightly sync: the sync
+replaces it all. What `fetch-fi` and `alert` write is kept.
 
 ### A dataset published by your fork
 

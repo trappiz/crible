@@ -1,0 +1,19 @@
+# the commands of the README on a schedule
+cronJobs:
+  fetch-fi:
+    schedule: "0 9 * * *"
+    timeZone: Europe/Stockholm
+    args: [fetch-fi]
+  swedish-value:
+    schedule: "30 9 * * 1-5"
+    timeZone: Europe/Stockholm
+    args:
+      - alert
+      - swedish-value
+      - "piotroski_f >= 7 AND country = 'SE'"
+    env:
+      - name: CRIBLE_ALERT_URL
+        valueFrom:
+          secretKeyRef:
+            name: crible-ntfy
+            key: url

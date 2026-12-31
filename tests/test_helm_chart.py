@@ -9,14 +9,18 @@ import re
 import shutil
 import subprocess
 import tarfile
+import textwrap
 import tomllib
 from pathlib import Path
 
 import pytest
+import typer
 import yaml
 
 from crible import __version__, dataset
 from crible.api import auth
+from crible.cli import app as cli
+from crible.dsl.parser import parse
 
 ROOT = Path(__file__).resolve().parents[1]
 CHART = ROOT / "charts" / "crible"
@@ -696,6 +700,47 @@ def test_the_readme_has_a_row_for_every_value() -> None:
     rows = re.findall(r"^\| `([\w.]+)` \|", table, re.M)
     assert len(rows) == len(set(rows))
     assert set(rows) == _paths(yaml.safe_load((CHART / "values.yaml").read_text()))
+
+
+def _examples(page: Path) -> list[dict]:
+    """The values in the ```yaml blocks of a page, those of an ArgoCD Application included."""
+    found = []
+    for block in re.findall(r"^( *```yaml\n.*?)^ *```$", page.read_text(), re.M | re.S):
+        example = yaml.safe_load(textwrap.dedent(block).split("\n", 1)[1])
+        if example.get("kind") == "Application":
+            example = example["spec"]["source"]["helm"]["valuesObject"]
+        found.append(example)
+    return found
+
+
+@needs_helm
+@pytest.mark.parametrize("page", [CHART / "README.md", ROOT / "docs" / "run" / "kubernetes.md"], ids=str)
+def test_the_chart_takes_every_example_of_the_docs(page: Path) -> None:
+    examples = _examples(page)
+    assert {"cronJobs", "oidc"} <= {key for example in examples for key in example}
+    for example in examples:
+        Rendered(example)
+
+
+@needs_helm
+def test_the_scheduled_commands_of_the_docs_exist() -> None:
+    jobs = yaml.safe_load((CHART / "ci" / "jobs-values.yaml").read_text())
+    for page in (CHART / "README.md", ROOT / "docs" / "run" / "kubernetes.md"):
+        assert jobs in _examples(page), page
+
+    chart = Rendered(jobs)
+    commands = typer.main.get_command(cli).commands
+    parsed = {}
+    for name in jobs["cronJobs"]:
+        (container,) = chart.job(f"crible-{name}")["spec"]["containers"]
+        command, *args = container["args"]
+        # refuses what the command does not know
+        parsed[name] = commands[command].make_context(command, args).params
+    assert set(parsed) == {"fetch-fi", "swedish-value"}
+    parse(parsed["swedish-value"]["query"])
+    (variable,) = container["env"]
+    assert variable["name"] == "CRIBLE_ALERT_URL"
+    assert variable["valueFrom"] == {"secretKeyRef": {"name": "crible-ntfy", "key": "url"}}
 
 
 def test_the_chart_has_the_version_of_the_app() -> None:
