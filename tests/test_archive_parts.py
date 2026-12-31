@@ -184,7 +184,11 @@ def test_a_change_of_form_that_stops_anywhere_is_ended(request, start, limits, h
         (release.home / "release.json").write_text(json.dumps(first))
         release.dataset("new", restored="old")
         release.plan(**({"at": {str(call): "SIGKILL"}} if how == "killed" else {"never": steps[call - 1]}))
-        assert release.run(**limits).returncode != 0, steps[call - 1]
+        done = release.run(**limits)
+        now = [what for what, _ in release.state["log"]]
+        if done.returncode == 0 and (len(now) < call or steps[call - 1] not in now):
+            continue  # tar notes the time: a few bytes less can be one part less, and that step is gone
+        assert done.returncode != 0, steps[call - 1]
         release.plan()
         assert release.run(RECOVER).returncode == 0
         generation, _ = _published(release)
