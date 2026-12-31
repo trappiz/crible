@@ -116,9 +116,20 @@ spec:
             - name: http
               containerPort: 8000
           startupProbe:
+            {{- if .Values.oidc.enabled }}
+            # An image older than the sign-in ignores its settings and is open to
+            # everyone: it never gets a request
+            exec:
+              command:
+                - python
+                - -c
+                - "import http.client,json,sys; c=http.client.HTTPConnection('localhost',8000,timeout=4); c.request('GET','/auth/me'); r=c.getresponse(); sys.exit(0 if r.status==200 and json.loads(r.read())['enabled'] is True else 'crible runs with no sign-in: image.tag is older than the oidc settings')"
+            timeoutSeconds: 5
+            {{- else }}
             httpGet:
               path: /healthz
               port: http
+            {{- end }}
             periodSeconds: 5
             failureThreshold: 30
           livenessProbe:

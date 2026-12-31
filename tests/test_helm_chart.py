@@ -8,9 +8,12 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import textwrap
+import threading
 import tomllib
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import pytest
@@ -470,6 +473,42 @@ def about_sign_in(container: dict) -> list[str]:
 
 
 @needs_helm
+@pytest.mark.parametrize(
+    ("status", "body", "starts"),
+    [
+        (200, '{"enabled": true, "name": null, "email": null}', True),
+        (200, '{"enabled": false, "name": null, "email": null}', False),
+        (404, '{"detail": "Not Found"}', False),  # an image older than the sign-in
+    ],
+)
+def test_an_image_without_the_sign_in_never_gets_a_request(status: int, body: str, starts: bool) -> None:
+    """Such an image ignores the oidc settings and would be open to everyone."""
+
+    class Answer(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            assert self.path == "/auth/me"
+            self.send_response(status)
+            self.end_headers()
+            self.wfile.write(body.encode())
+
+        def log_message(self, *_) -> None: ...
+
+    api = Rendered({"oidc": OIDC}).container("api")
+    command = api["startupProbe"]["exec"]["command"]
+    with HTTPServer(("127.0.0.1", 0), Answer) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        code = command[2].replace("8000", str(server.server_port))
+        proxied = {**os.environ, "http_proxy": "http://127.0.0.1:9"}  # extraEnv may set one
+        done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=proxied)
+        server.shutdown()
+    assert command[:2] == ["python", "-c"]
+    assert (done.returncode == 0) is starts, done.stderr
+    if not starts:
+        assert "no sign-in" in done.stderr and "Traceback" not in done.stderr
+    assert Rendered().container("api")["startupProbe"]["httpGet"]["path"] == "/healthz"
+
+
+@needs_helm
 def test_crible_reads_the_sign_in_the_chart_was_given(tmp_path: Path) -> None:
     chart = Rendered(None, "-f", CHART / "ci" / "oidc-values.yaml")
     assert sign_in(chart, tmp_path, SECRET) == auth.Settings(
@@ -800,10 +839,18 @@ def test_the_chart_follows_an_image_on_another_registry(tmp_path: Path) -> None:
     with tarfile.open(tmp_path / "crible-9.8.7.tgz") as archive:
         values = yaml.safe_load(archive.extractfile("crible/values.yaml"))
     assert values["image"]["repository"] == "docker.io/someone/stocks"
-    # the name release.yml worked out for the image it has just pushed
+    # the job works the name out itself: GitHub empties the output of another job
+    # when it holds the text of a secret, such as the login in docker.io/login/crible,
+    # and the chart would then run an image on ghcr.io that is not there
     jobs = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())["jobs"]
-    package = next(s for s in jobs["chart"]["steps"] if "package-chart.sh" in s.get("run", ""))
-    assert package["env"]["CRIBLE_IMAGE"] == "${{ needs.docker.outputs.image }}"
+    steps = jobs["chart"]["steps"]
+    package = next(s for s in steps if "package-chart.sh" in s.get("run", ""))
+    assert package["env"]["CRIBLE_IMAGE"] == "${{ steps.image.outputs.image }}"
+    pushed, named = (
+        next(s for s in job["steps"] if s.get("id") == "image") for job in (jobs["docker"], jobs["chart"])
+    )
+    assert named == pushed
+    assert steps.index(named) < steps.index(package)
 
 
 def test_the_chart_is_published_after_the_image() -> None:
