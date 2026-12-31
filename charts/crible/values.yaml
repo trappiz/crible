@@ -5,7 +5,8 @@ fullnameOverride: ""
 
 image:
   repository: ghcr.io/maxgfr/crible
-  # empty = v<appVersion>, the version this chart was released with
+  # empty = v<appVersion>, the version this chart was released with. A fork that
+  # makes no releases has no such image: set sha-<commit> or main
   tag: ""
   pullPolicy: IfNotPresent
 

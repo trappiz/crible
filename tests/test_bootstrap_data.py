@@ -1067,3 +1067,17 @@ def test_ingest_fetch_fx_says_when_a_source_is_down(tmp_path, monkeypatch) -> No
     monkeypatch.setattr("crible.ingest.service._heal_fx", down)
     result = CliRunner().invoke(app, ["ingest", "--fetch-fx"])
     assert result.exit_code == 1 and "fx: ECB unreachable" in result.output
+
+
+def test_a_new_dataset_keeps_what_the_scheduled_commands_wrote(tmp_path) -> None:
+    """The nightly sync of the chart is `bootstrap --force`: without the memory of
+    the alerts, each would tell everything again every morning."""
+    kept = {"alerts/value.json": "{}", "registers/finansinspektionen.parquet": "x", "strong.csv": "y"}
+    for name, text in kept.items():
+        (tmp_path / name).parent.mkdir(exist_ok=True)
+        (tmp_path / name).write_text(text)
+    (tmp_path / "universe.parquet").write_text("the old one")
+    http = FakeHttp({release_asset_url(REPO): FakeResponse(200, RELEASE_TAR)})
+    bootstrap_data(tmp_path, repo=REPO, http=http, force=True)
+    assert (tmp_path / "universe.parquet").read_bytes() == _parquet_bytes()
+    assert {name: (tmp_path / name).read_text() for name in kept} == kept

@@ -275,3 +275,16 @@ def test_the_complete_dataset_of_an_older_version_is_complete(light) -> None:
     to compute from the whole dataset."""
     (light / ".restored-manifest.json").write_text("{}")  # in every complete one
     assert not is_light(light)
+
+
+def test_light_again_after_the_scheduled_commands(light) -> None:
+    """`fetch-fi` and `alert` write next to the light dataset, rates included:
+    that does not make it somebody's own, which a sync refuses to replace."""
+    kept = ("alerts/value.json", "registers/finansinspektionen.parquet", "mirror/fx/rates.json")
+    for name in kept:
+        (light / name).parent.mkdir(parents=True, exist_ok=True)
+        (light / name).write_text("mine")
+    newer = _parquet_bytes(symbol=["AAPL"], period=["2026"], price_asof=["2026-12-28"])
+    bootstrap_light(light, repo=REPO, http=_release(snapshot=newer, generated_at=2.0))
+    assert (light / "snapshot/snapshot.parquet").read_bytes() == newer
+    assert {(light / name).read_text() for name in kept} == {"mine"}

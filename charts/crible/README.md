@@ -117,6 +117,11 @@ explains the settings, and has notes for each provider.
      existingSecret: crible-oidc
    ```
 
+**Then check that it asks.** Open crible in a private window: it must show « Sign in to crible ». An
+image older than the sign-in (`v0.22.3` and before) does not know these settings. The chart then keeps
+the pod from getting requests: `kubectl -n crible describe pod` says `crible runs with no sign-in`.
+Take a newer `image.tag`.
+
 Good to know:
 
 - **The address.** `oidc.publicUrl` is where people open crible. With an ingress that has `tls`, it
@@ -246,7 +251,7 @@ A variable the chart sets itself wins over the Secret. That goes for `ingest.bud
 | `nameOverride` | `""` | replaces `crible` in names and labels |
 | `fullnameOverride` | `""` | replaces the whole name of the objects |
 | `image.repository` | `ghcr.io/maxgfr/crible` | image to run. The chart of a fork has the fork's image |
-| `image.tag` | `""` | empty = `v` and the version of the chart |
+| `image.tag` | `""` | empty = `v` and the version of the chart. A fork that makes no releases has no such image: set `sha-…` or `main` |
 | `image.pullPolicy` | `IfNotPresent` | use `Always` with a tag that moves, such as `main` |
 | `imagePullSecrets` | `[]` | `- name: my-secret` for a private registry |
 | `bootstrap.enabled` | `true` | download the published dataset when the volume has none |
