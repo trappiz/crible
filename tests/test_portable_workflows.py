@@ -208,6 +208,16 @@ def test_every_publishing_job_has_its_switch() -> None:
             assert "if" not in job
 
 
+def test_a_push_with_the_site_off_does_not_cancel_a_build_by_hand() -> None:
+    """The newest run cancels the older ones, even when its own job is skipped."""
+    concurrency = WORKFLOWS["pages.yml"]["concurrency"]
+    assert concurrency["cancel-in-progress"] is True
+    assert _flat(concurrency["group"]) == (
+        "${{ github.event_name != 'workflow_dispatch' && vars.CRIBLE_PAGES != 'true' && "
+        "(vars.CRIBLE_PAGES == 'false' || github.event.repository.fork) && 'pages-off' || 'pages' }}"
+    )
+
+
 def test_images_of_main_do_not_wait_for_a_release() -> None:
     """With releases off, `version` is skipped: a job that needs it runs only
     when its own condition asks for no success, and `latest` is then its own."""

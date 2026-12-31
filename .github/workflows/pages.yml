@@ -23,8 +23,12 @@ permissions:
 # cancel-in-progress is SAFE here (unlike refresh-data): every pages build
 # checks out HEAD and downloads the latest site-data.tar.gz, so the newest
 # build is always the most complete — cancelling an older one loses nothing.
+# A run whose job is switched off builds nothing: in a group of its own, it does
+# not cancel the site someone builds by hand.
 concurrency:
-  group: pages
+  group: >-
+    ${{ github.event_name != 'workflow_dispatch' && vars.CRIBLE_PAGES != 'true' &&
+    (vars.CRIBLE_PAGES == 'false' || github.event.repository.fork) && 'pages-off' || 'pages' }}
   cancel-in-progress: true
 
 jobs:
