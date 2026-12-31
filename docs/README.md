@@ -11,6 +11,10 @@ All of crible's documentation lives here. The repo root keeps only `README.md`
 - **[DATA-SOURCES.md](DATA-SOURCES.md)** — the public-data audit: every source, its access
   mode and license, plus the evaluated-and-rejected candidates and the two dataset tiers.
 
+## Running it
+
+- **[Helm chart](../charts/crible/README.md)**: crible on Kubernetes, with every setting and examples.
+
 ## Product & design
 
 - **[PRODUCT.md](PRODUCT.md)** — product definition: users, purpose, positioning, principles.

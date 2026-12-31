@@ -205,6 +205,16 @@ straight onto a Synology NAS, Unraid, or any Docker host:
 > single-user, private-LAN or reverse-proxied use. Do **not** publish port 8000 straight to the
 > public internet; put it behind your reverse proxy / VPN, or bind it to loopback. (OWASP A05.)
 
+### Kubernetes (Helm)
+
+```bash
+helm install crible oci://ghcr.io/maxgfr/charts/crible --namespace crible --create-namespace
+```
+
+It starts from the published dataset and updates it every night. Ingress, crawling it yourself, your
+own colours and every other setting are in the [chart's README](charts/crible/README.md). The same
+warning goes for a cluster: crible has no login, so keep it private.
+
 ## Surfaces
 
 - **CLI** — `crible screen`, `export`, `presets`, `status`, `ingest`, `compute`. A company listed
