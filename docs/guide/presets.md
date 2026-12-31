@@ -23,7 +23,7 @@ thresholds are published starting points, not truths. None of them is advice.
 | `altman-z2-safe` | Altman Z″ safe zone | The same, for companies that are not manufacturers |
 | `zmijewski-safe` | Zmijewski safe | Less than one chance in two of distress, by that model |
 | `ohlson-safe` | Ohlson safe | The same, by a model with nine measures |
-| `top-quality` | Top quality | The top fifth of its peers for soundness |
+| `top-quality` | Top quality | A quality rank of 80 or more: sounder than most of its peers |
 
 ## Can I trust the accounts?
 
@@ -50,13 +50,13 @@ thresholds are published starting points, not truths. None of them is advice.
 | Preset | Name in the menu | What it keeps |
 |---|---|---|
 | `classic-value` | Classic value | Cheap for its profit and for its book value |
-| `magic-formula` | Magic formula | The top fifth for good and cheap at once |
+| `magic-formula` | Magic formula | A rank of 80 or more for good and cheap at once |
 | `greenblatt-factors` | Greenblatt factors | The same two measures, against fixed thresholds |
 | `graham-defensive` | Graham margin of safety | Priced below the Graham number |
 | `graham-net-net` | Graham net-net | Priced under two thirds of what it could pay out if it stopped |
 | `net-cash-value` | Net cash value | A lot of cash, and a low price for the rest |
 | `garp` | GARP (PEG ≤ 1) | A price that its growth can explain |
-| `top-value` | Top value | The top fifth of its peers for cheapness |
+| `top-value` | Top value | A value rank of 80 or more: cheaper than most of its peers |
 
 ## Does it look after its owners?
 
@@ -70,7 +70,7 @@ thresholds are published starting points, not truths. None of them is advice.
 
 | Preset | Name in the menu | What it keeps |
 |---|---|---|
-| `top-ranked` | Top ranked | The top fifth of its peers for quality, value and momentum together |
+| `top-ranked` | Top ranked | A composite rank of 80 or more: quality, value and momentum together |
 | `top-momentum` | Top momentum | The top fifth of its peers for the last six months |
 | `momentum-12-1` | Momentum 12-1 | Up 20 % or more over a year, without counting the last month |
 

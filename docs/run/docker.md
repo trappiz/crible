@@ -26,8 +26,8 @@ Two services run from one image and share one volume, `crible-data`:
 ## With data at once, or not
 
 **On its own**, a new install downloads the list of companies, then collects about 100 large European and
-American ones, publishes, and goes on from there, Europe first. The page shows the progress until the first
-rows land. It does **not** download the published dataset.
+American ones, about 40 an hour, publishing as it goes. Then it continues with the others, Europe first. The
+page shows the progress until the first rows land. It does **not** download the published dataset.
 
 **To begin with everything**, restore the published dataset once, into the empty volume, before the first
 `up`. It needs the image, so pull or build first:
@@ -94,8 +94,7 @@ docker compose exec api crible screen "piotroski_f >= 7" --limit 5
 docker compose stop                                 # the crawler ends its work cleanly, within a minute
 ```
 
-The **Status** view of the web page shows the same: coverage, freshness, the request budget and the state of
-each source.
+The **Status** view of the web page shows coverage, freshness, the request budget and the state of each source.
 
 ![The status view: coverage, freshness, request budget](../img/status-dark.png)
 

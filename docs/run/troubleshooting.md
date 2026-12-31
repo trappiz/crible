@@ -5,7 +5,7 @@
 The messages and surprises you may meet, and what to do about them.
 
 Start with `crible status` (with Docker, `docker compose exec api crible status`) or the **Status** view: they
-say whether there is a snapshot, how much is covered and how old the prices are.
+say whether there is a snapshot and how much is covered. The command also gives the date of the prices.
 
 ## Screens
 

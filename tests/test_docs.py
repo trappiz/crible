@@ -195,7 +195,9 @@ def _variables(*places: str) -> set[str]:
         for f in ([ROOT / place] if (ROOT / place).is_file() else (ROOT / place).rglob("*"))
     ]
     text = "\n".join(
-        f.read_text(encoding="utf-8") for f in files if f.is_file() and "__pycache__" not in f.parts
+        f.read_text(encoding="utf-8", errors="ignore")
+        for f in files
+        if f.is_file() and "__pycache__" not in f.parts
     )
     return set(_VARIABLE.findall(text))
 
@@ -206,6 +208,30 @@ def test_every_setting_is_documented():
     assert not used - page, f"not in docs/run/configuration.md: {sorted(used - page)}"
     assert not page - used, f"in docs/run/configuration.md, but nothing reads them: {sorted(page - used)}"
     assert not (offered := _variables(".env.example")) - used, f".env.example: {sorted(offered - used)}"
+
+
+def test_the_figures_the_docs_repeat_are_those_of_the_code():
+    from crible import config
+    from crible.providers.yfinance_provider import YFinanceProvider
+
+    settings = CONFIGURATION.read_text(encoding="utf-8")
+    assert f"| `CRIBLE_BUDGET_PER_HOUR` | `{config.DEFAULT_BUDGET_PER_HOUR}` |" in settings
+    assert f"| `CRIBLE_FETCH_TIMEOUT` | `{config.DEFAULT_FETCH_TIMEOUT:g}` |" in settings
+
+    pace = config.DEFAULT_BUDGET_PER_HOUR // YFinanceProvider.requests_per_fetch // 10 * 10
+    for page, said in {
+        "run/keeping-data-fresh.md": f"about {pace} companies",
+        "run/docker.md": f"about {pace} an hour",
+        "CONTRIBUTING.md": f"~{pace} symbols/hour",
+    }.items():
+        assert said in (DOCS / page).read_text(encoding="utf-8"), page
+
+
+def test_a_rank_of_80_is_not_called_the_top_fifth():
+    """Only the momentum rank is a percentile. The others are averages of
+    percentiles: fewer than one company in five reaches 80."""
+    lines = (DOCS / "guide" / "presets.md").read_text(encoding="utf-8").splitlines()
+    assert [line.split("`")[1] for line in lines if "top fifth" in line] == ["top-momentum"]
 
 
 def test_every_preset_is_in_the_guide():

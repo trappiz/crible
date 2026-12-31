@@ -126,8 +126,8 @@ beneish_m < -1.78 AND montier_c <= 1 AND dechow_f < 1
 ## Is it cheap?
 
 - **Magic formula** (`magic_formula_rank`) — Joel Greenblatt's idea: buy good businesses at a low price. It
-  ranks companies on both at once, the profit for the price paid and the profit for the capital used. 80 and
-  more is the top fifth.
+  ranks companies on both at once, the profit for the price paid and the profit for the capital used. 80 or
+  more is high: [few companies reach it](#the-ranks-how-a-company-compares).
   [Formula](../INDICATORS.md#4-greenblatt-magic-formula--magic_formula_rank-greenblatt_earnings_yield-greenblatt_roc)
 - **Graham number** (`graham_number`) — the highest price that Benjamin Graham's rules of thumb allow for a
   careful investor, from profit and book value. `graham_margin_of_safety` compares it with the price: `0.3`
@@ -153,8 +153,8 @@ beneish_m < -1.78 AND montier_c <= 1 AND dechow_f < 1
 
 ## The ranks: how a company compares
 
-A score says « 7 out of 9 ». A **rank** says « better than 80 % of the others ». It goes from 0 to 100, and
-higher is better.
+A score says « 7 out of 9 ». A **rank** compares a company with others. It goes from 0 to 100, and higher is
+better.
 
 The others are the **peers**: listings of the same region and the same sector, when there are at least 5;
 everything in the snapshot otherwise. `rank_peer_group` names the group.
@@ -167,6 +167,8 @@ everything in the snapshot otherwise. `rank_peer_group` names the group.
 | `value_rank` | `earnings_yield` (higher is better) and `price_to_book_ratio` (lower is better) | Is it cheap? |
 | `momentum_rank` | `return_6m`, higher is better | Has the price gone up these last six months? |
 
+- For one figure, 80 means « better than about 80 % of the others ». A rank made of several figures is the
+  **average** of such places. Few companies are good at everything, so far fewer than one in five reach 80.
 - When a figure is missing, the rank that needs it stays empty and `rank_missing_pillars` names it. Nothing is
   made up.
 - The composite uses the ranks that are there, and needs two of them at least.

@@ -61,7 +61,7 @@ The words you meet in crible, in a sentence or two each. Exact formulas are in
 | Cash ratio | `cash_ratio` | The same with cash and investments that can be sold at once |
 | Debt / equity | `debt_to_equity_ratio` | Debt for 1 of owners' money |
 | Net debt / EBITDA | `net_debt_to_ebitda_ratio` | Years of EBITDA needed to pay the debt off, once the cash is used. Below 0, there is more cash than debt |
-| Interest coverage | `interest_coverage_ratio` | How many times the operating income pays the interest |
+| Interest coverage | `interest_coverage_ratio` | How many times the operating income, before wear and tear, pays the interest |
 
 ## How it runs
 

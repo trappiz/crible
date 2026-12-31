@@ -41,12 +41,12 @@ for every company.
 |---|---|
 | **Not enough data** | fewer than 5 of the 13 checks can be made |
 | **Unfavorable** | Piotroski F, Altman Z, Zmijewski or Ohlson O is on the bad side; or two checks or more fail |
-| **Favorable** | no check fails, one warning at most, at least 60 % of the checks pass, and the composite rank, when there is one, is 55 or more |
+| **Favorable** | no check fails, one warning at most, at least 60 % of the checks that can be made pass, and the composite rank, when there is one, is 55 or more |
 | **Mixed** | everything else |
 
-**The big number** is the composite rank, from 0 to 100: 80 means that the company does better than about 80 %
-of its peers. The line under it names those peers. The bars beside it show the ranks it is made of, plus the
-magic formula, which is apart. See [the ranks](scores.md#the-ranks-how-a-company-compares).
+**The big number** is the composite rank, from 0 to 100. It compares the company with its peers, and the higher
+the better: 50 is ordinary, 80 is rare. The line under it names those peers. The bars beside it show the ranks
+it is made of, plus the magic formula, which is apart. See [the ranks](scores.md#the-ranks-how-a-company-compares).
 
 **The three families** count the 13 checks:
 

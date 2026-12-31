@@ -60,7 +60,7 @@ run the same keyless pipeline from your own machine:
 DEADLINE=7200 bash scripts/seed-data.sh   # crawl budget in seconds
 ```
 
-It restores the last-good dataset, crawls politely (~47 symbols/hour at the
+It restores the last-good dataset, crawls politely (~40 symbols/hour at the
 default budget), refuses to publish under 50 covered symbols, uploads the
 `data-latest` release assets and triggers the Pages deploy. Re-running resumes
 instead of starting over.

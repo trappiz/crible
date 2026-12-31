@@ -52,7 +52,7 @@ computes and publishes at the end. What was not done is taken up next time.
 ## Why the crawl is slow
 
 Yahoo Finance is free to read but slows down those who ask too much. crible keeps to 330 requests an hour,
-which is about 47 companies. All of Europe takes weeks. That is by design, and the reason why the published
+which is about 40 companies. All of Europe takes weeks. That is by design, and the reason why the published
 dataset is a good start.
 
 You can change it with `CRIBLE_BUDGET_PER_HOUR`. Higher, and Yahoo may block you for a while.
