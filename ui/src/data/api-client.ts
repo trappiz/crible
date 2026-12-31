@@ -113,7 +113,7 @@ export async function prices(symbol: string): Promise<PriceBar[]> {
 
 export async function peerStats(symbol: string, fields: string[]): Promise<PeerStats | null> {
   const params = new URLSearchParams({ symbol, fields: fields.join(","), listings: "main" });
-  const response = await fetch(`/api/stats?${params.toString()}`);
+  const response = await apiFetch(`/api/stats?${params.toString()}`);
   if (response.status === 404) return null;
   return okJson<PeerStats>(response);
 }

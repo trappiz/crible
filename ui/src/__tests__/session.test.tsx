@@ -36,8 +36,14 @@ describe("a session that ended", () => {
   it("reloads the page once for all the calls under way, and shows no error", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ENDED()));
     const client = await loadPage();
-    const calls = [client.status(), client.presets(), client.screen("roe > 1", null, 1, 10), client.fields()];
-    expect(await Promise.all(calls.map(settled))).toEqual(Array(4).fill("waiting"));
+    // every call of the client: one that is forgotten shows an error instead
+    const calls = [
+      client.status(), client.presets(), client.providers(), client.fields(), client.search("volvo"),
+      client.screen("roe > 1", null, 1, 10), client.funnel(["roe > 1"]), client.exportCsv("roe > 1", null, []),
+      client.company("AIR.PA"), client.prices("AIR.PA"), client.peerStats("AIR.PA", ["roic"]),
+      client.requestFetch("AIR.PA"),
+    ];
+    expect(await Promise.all(calls.map(settled))).toEqual(calls.map(() => "waiting"));
     expect(reload).toHaveBeenCalledTimes(1);
     expect(window.location.hash).toBe("#/company/AIR.PA");
   });
