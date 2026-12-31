@@ -19,12 +19,15 @@
 # (release-assets.py). Another look a little later finds the new ones, the
 # release lookup tells that from a first deploy.
 #
+# DATA_REPOSITORY (optional) reads the dataset of another repository, for a site
+# without a data pipeline of its own.
+#
 # GH_TOKEN (optional) raises the API rate limit of the release lookup.
 set -euo pipefail
 
 asset="$1"
 file="$2"
-repository="${GITHUB_REPOSITORY:?}"
+repository="${DATA_REPOSITORY:-${GITHUB_REPOSITORY:?}}"
 server="${GITHUB_SERVER_URL:-https://github.com}"
 api="${GITHUB_API_URL:-https://api.github.com}"
 retries="${DOWNLOAD_RETRIES:-5}"

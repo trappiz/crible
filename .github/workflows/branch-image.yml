@@ -1,0 +1,58 @@
+# An image of any branch, started by hand: Actions → branch-image → Run workflow,
+# and pick the branch. It gets the name of the branch (feat/x → feat-x) and
+# sha-<short>, never `latest`, `main` nor the tag of a release: to try a branch
+# on a server before it is merged. docs/FORKING.md
+
+name: branch-image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: branch-image-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: sha
+        run: echo "short=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Name of the image
+        id: image
+        env:
+          CRIBLE_IMAGE: ${{ vars.CRIBLE_IMAGE }}
+          CRIBLE_IMAGE_PLATFORMS: ${{ vars.CRIBLE_IMAGE_PLATFORMS }}
+          HAS_USERNAME: ${{ (vars.REGISTRY_USERNAME || secrets.REGISTRY_USERNAME) != '' }}
+          HAS_PASSWORD: ${{ secrets.REGISTRY_PASSWORD != '' }}
+          BRANCH: ${{ github.ref_name }}
+        run: bash scripts/docker-image.sh "$BRANCH" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ steps.image.outputs.registry }}
+          username: ${{ vars.REGISTRY_USERNAME || secrets.REGISTRY_USERNAME || github.actor }}
+          password: ${{ secrets.REGISTRY_PASSWORD || secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: ${{ steps.image.outputs.platforms }}
+          push: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          tags: |
+            ${{ steps.image.outputs.image }}:sha-${{ steps.sha.outputs.short }}
+            ${{ steps.image.outputs.branch }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.description=Self-hosted fundamental stock screener
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=MIT

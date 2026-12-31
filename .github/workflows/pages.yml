@@ -23,14 +23,23 @@ permissions:
 # cancel-in-progress is SAFE here (unlike refresh-data): every pages build
 # checks out HEAD and downloads the latest site-data.tar.gz, so the newest
 # build is always the most complete — cancelling an older one loses nothing.
+# A run whose job is switched off builds nothing: in a group of its own, it does
+# not cancel the site someone builds by hand.
 concurrency:
-  group: pages
+  group: >-
+    ${{ github.event_name != 'workflow_dispatch' && vars.CRIBLE_PAGES != 'true' &&
+    (vars.CRIBLE_PAGES == 'false' || github.event.repository.fork) && 'pages-off' || 'pages' }}
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    # on, except in a fork: docs/FORKING.md. Started by hand, it always runs
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      ((github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') &&
+       (vars.CRIBLE_PAGES == 'true' ||
+        (vars.CRIBLE_PAGES != 'false' && !github.event.repository.fork)))
     # the artifact store intermittently rejects FinalizeArtifact with a
     # transient 403; deploy follows whichever upload attempt landed
     outputs:
@@ -44,15 +53,29 @@ jobs:
           cache-dependency-path: ui/package-lock.json
       - run: npm --prefix ui ci --no-audit --no-fund
 
+      # before the build, which needs to know the folder of the site: /crible for
+      # owner.github.io/crible, nothing for a domain of its own
+      - id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+        with:
+          enablement: true
+
+      # the address in ui/index.html is the one of the source repository's site:
+      # any other site says its own
       - name: Build the SPA in static mode
         run: npm --prefix ui run build
         env:
           VITE_DATA_MODE: static
+          VITE_BASE: ${{ steps.pages.outputs.base_path }}/
+          VITE_SITE_URL: >-
+            ${{ vars.CRIBLE_SITE_URL ||
+            (github.repository != 'maxgfr/crible' && steps.pages.outputs.base_url) || '' }}
 
       # the about pages, robots.txt, the sitemap and the page that copies a
-      # visitor's settings from the site's old address: for this site only, so
-      # they stay out of the build self-hosters get
+      # visitor's settings from the site's old address: for the site of the source
+      # repository only, so they stay out of the build self-hosters and copies get
       - name: Add the pages of the site
+        if: github.repository == 'maxgfr/crible'
         run: cp -R ui/pages/. ui/dist/
 
       # a download that fails must fail the deploy: the site online keeps its
@@ -60,6 +83,7 @@ jobs:
       - name: Attach the published data artifacts
         env:
           GH_TOKEN: ${{ github.token }}
+          DATA_REPOSITORY: ${{ vars.CRIBLE_DATA_REPO }} # empty: this repository
         run: |
           mkdir -p ui/dist/data
           bash scripts/download-data-asset.sh site-data.tar.gz "$RUNNER_TEMP/site-data.tar.gz" && rc=0 || rc=$?
@@ -84,9 +108,6 @@ jobs:
       - name: Check the size of the site
         run: bash scripts/check-site-size.sh ui/dist
 
-      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-        with:
-          enablement: true
       - id: upload
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         continue-on-error: true

@@ -18,6 +18,13 @@ label="${3:-data-refresh-failure}"
 title="${4:-Data refresh is failing}"
 stamp="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
+# a fork starts with its issues off. A beacon with nowhere to go must not turn a
+# green publish red: the site is only deployed after a green one
+if [ "$(gh api "repos/{owner}/{repo}" --jq .has_issues)" = false ]; then
+  echo "::warning::${workflow}: ${title}. Issues are off in this repository, so none is opened"
+  exit 0
+fi
+
 # lazy label creation; --force makes it idempotent
 gh label create "$label" --force \
   --description "A data workflow needs attention" --color B60205

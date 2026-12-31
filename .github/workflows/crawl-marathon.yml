@@ -59,6 +59,11 @@ permissions:
 
 jobs:
   guard:
+    # on, except in a fork: docs/FORKING.md. Started by hand, it always runs
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (vars.CRIBLE_DATA_PIPELINE == 'true' ||
+       (vars.CRIBLE_DATA_PIPELINE != 'false' && !github.event.repository.fork))
     runs-on: ubuntu-latest
     outputs:
       busy: ${{ steps.check.outputs.busy }}
@@ -123,7 +128,7 @@ jobs:
         with:
           # the job may have waited for hours behind another publisher: the code
           # of the event would then be older than the dataset it restores
-          ref: main
+          ref: ${{ github.event.repository.default_branch || 'main' }}
 
       - name: Complete or undo an interrupted publish
         env:
