@@ -18,6 +18,7 @@ All of crible's documentation lives here. The repo root keeps only `README.md`
 
 ## Project
 
+- **[FORKING.md](FORKING.md)** — run the workflows in your own copy: images, site, dataset.
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** — how to contribute (and the non-negotiables).
 - **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)** — community standards.
 - **[SECURITY.md](SECURITY.md)** — security policy and how to report a vulnerability.

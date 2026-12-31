@@ -92,6 +92,9 @@ image to `ghcr.io/maxgfr/crible` (`:vX.Y.Z` + `:latest`). Nothing to do by hand 
 your commit type IS the release decision. Only the head of `main` is released, once
 its own `ci` run is green, and `:latest` / `:main` never go back to an older commit.
 
+In a fork the same files run, with releases, the site and the dataset off until you
+turn them on, and images pushed to your own registry: see [FORKING.md](FORKING.md).
+
 `docs/CHANGELOG.md` stays hand-written (narrative), and the rolling `data-latest`
 release is the separate data channel — semantic-release never touches either.
 
