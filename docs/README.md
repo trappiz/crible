@@ -11,6 +11,11 @@ All of crible's documentation lives here. The repo root keeps only `README.md`
 - **[DATA-SOURCES.md](DATA-SOURCES.md)** — the public-data audit: every source, its access
   mode and license, plus the evaluated-and-rejected candidates and the two dataset tiers.
 
+## Running it
+
+- **[SSO.md](SSO.md)** — optional single sign-on with OpenID Connect (Pocket-ID, Authelia,
+  Authentik, Keycloak): off by default, how to turn it on, what it does not cover.
+
 ## Product & design
 
 - **[PRODUCT.md](PRODUCT.md)** — product definition: users, purpose, positioning, principles.
