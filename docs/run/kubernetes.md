@@ -24,8 +24,8 @@ helm install crible oci://ghcr.io/maxgfr/charts/crible --namespace crible --crea
 kubectl -n crible port-forward svc/crible 8000:80     # then open http://localhost:8000
 ```
 
-The first start downloads 2 GB before the page answers. That takes several minutes and is not an error. `bootstrap.light:
-true` makes it 170 MB, without price charts and without `avg_turnover_eur`.
+The first start downloads 2 GB before the page answers. That takes several minutes and is not an error.
+`bootstrap.light: true` makes it 170 MB, without price charts and without `avg_turnover_eur`.
 
 The chart is published with each release. If there is none yet at that address, or if you run your own version, take
 it from git:
@@ -77,7 +77,8 @@ example](../../charts/crible/README.md#argocd).
 ## The image of your fork
 
 **A chart read from git runs the image of `maxgfr/crible`**, with the version written in the chart, even when it is read
-from your fork. What you changed is then not in it. So name your image, as above.
+from your fork. What you changed is then not in it, and neither is what is not released yet: `v0.22.3` has no sign-in, no
+alerts and no `fetch-fi`. So name your image, as above.
 
 1. Build it on GitHub: [Run the workflows in your own copy](../FORKING.md#only-the-images). A push to `main` makes
    `latest`, `main` and `sha-…`. The button of `branch-image` makes one of any branch.
@@ -95,7 +96,7 @@ Without it, everybody who can open the address can use crible. The chart has set
 Pocket-ID, or another provider:
 
 1. Add crible there as a client. The callback address is the one of crible, followed by `/auth/callback`. [Single
-   sign-on](../SSO.md#pocket-id-step-by-step) shows the steps.
+   sign-on](../SSO.md#pocket-id-step-by-step) shows how, in its steps 1 to 4. The rest is here.
 2. Put the client secret in a Secret, with a session secret that you make up:
 
    ```sh
@@ -116,6 +117,10 @@ Pocket-ID, or another provider:
        - you@example.com
      existingSecret: crible-oidc
    ```
+
+4. **Check that it asks.** Open crible in a private window: it must show « Sign in to crible ». An image older than the
+   sign-in does not know these settings and stays open to everyone, without an error: [use a newer
+   one](#the-image-of-your-fork).
 
 - `publicUrl` is where people open crible. It must be https. Leave it out if `ingress.tls` is filled in: the chart then
   takes the first host of the ingress.
@@ -160,6 +165,8 @@ kubectl -n crible create secret generic crible-ntfy --from-literal=url='https://
 ```
 
 The nightly job replaces the dataset. It keeps what these two write: the Swedish registers and the memory of the alerts.
+An alert reads the whole dataset in a pod of its own, so the node needs about 2.2 GB more for a moment.
+
 More on [alerts](alerts.md) and on [the registers](../guide/swedish-stocks.md#insiders-and-short-sellers).
 
 ## When something is wrong

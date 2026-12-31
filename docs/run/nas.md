@@ -24,8 +24,7 @@ arm64.
 The data is in the volume `crible-data` and survives restarts and upgrades.
 
 > **Deploy it on a private network.** There is no sign-in unless you turn on [single sign-on](../SSO.md). Never
-> forward port 8000 from your router. From outside, go through a VPN, or a reverse proxy with https and a sign-in. (An open door is [OWASP
-> A05](https://owasp.org/Top10/A05_2021-Security_Misconfiguration/), security misconfiguration.)
+> forward port 8000 from your router. From outside, go through a VPN, or a reverse proxy with https and a sign-in.
 
 ## On a small machine
 

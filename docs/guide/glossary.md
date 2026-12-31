@@ -113,7 +113,7 @@ These exist [on your own crible](screening.md#fields-of-your-own-crible) only.
 | Median | The one in the middle: half of the group is below, half above |
 | Depositary receipt | A paper that stands for a foreign share, so that it can be traded at home |
 | ISIN | The international number of a share |
-| Percentile | The place in a group, from 0 to 100. 80: better than about 80 % of it |
+| Percentile | The place in a group, from 0 to 100. 80: a higher figure than about 80 % of it. In a [rank](scores.md#the-ranks-how-a-company-compares), higher is always better; in « Among its peers », [not always](company-panel.md#among-its-peers) |
 
 ## Words of crible
 

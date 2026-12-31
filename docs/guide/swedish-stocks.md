@@ -17,8 +17,7 @@ Smaller companies can lose much of their value, and their shares can be hard to 
 | The hosted screener | All, without `avg_turnover_eur`, `price_age_days` and the [Swedish registers](#insiders-and-short-sellers) |
 
 `avg_turnover_eur`, `price_age_days`, `invest_signal` and the Swedish fields are worked out by your own crible.
-If one has no source, crible answers `unknown field`:
-take that condition out of the filters below.
+If one has no source, crible answers `unknown field`: take that condition out of the filters below.
 
 ## Build the search
 

@@ -123,8 +123,8 @@ phone: see [Alerts](alerts.md). Unlike `screen`, it counts one row per company u
 
 ## Uninstall
 
-`clean` deletes the data directory, with the memory of your [alerts](alerts.md) in it. It first checks that crible made it, so that a typing mistake never
-deletes another folder. Then remove the tool:
+`clean` deletes the data directory, with the memory of your [alerts](alerts.md) and the Swedish registers in it. It first
+checks that crible made it, so that a typing mistake never deletes another folder. Then remove the tool:
 
 ```bash
 crible --data-dir ~/.crible-data clean    # add --yes to skip the question

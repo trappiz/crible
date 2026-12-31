@@ -117,6 +117,10 @@ explains the settings, and has notes for each provider.
      existingSecret: crible-oidc
    ```
 
+**Then check that it asks.** Open crible in a private window: it must show « Sign in to crible ». An
+image older than the sign-in (`v0.22.3` and before) does not know these settings and stays open to
+everyone, without an error.
+
 Good to know:
 
 - **The address.** `oidc.publicUrl` is where people open crible. With an ingress that has `tls`, it
@@ -195,7 +199,7 @@ after the nightly sync:
 ```yaml
 cronJobs:
   strong:
-    schedule: "30 7 * * 1-5"
+    schedule: "30 9 * * 1-5"
     timeZone: Europe/Paris
     args: [export, --preset, piotroski-strong, --out, /data/strong.csv]
 ```
@@ -245,6 +249,9 @@ Each job takes these settings:
 | `env` | `[]` | environment, on top of `extraEnv` |
 | `activeDeadlineSeconds` | `14400` | stopped after this long (4 hours) |
 | `resources` | those of the API | requests and limits |
+
+A job that screens, such as `alert` or `export`, needs as much memory as the first screen of the
+API, for a moment and in a pod of its own: see [Memory](#memory).
 
 A job that fails is not tried again before its next time. The name of a job has at most
 30 lower-case letters, digits and dashes. `sync` is taken.

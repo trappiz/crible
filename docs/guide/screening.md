@@ -211,8 +211,7 @@ piotroski_f >= 7 AND avg_turnover_eur >= 100000 AND price_age_days <= 7
 
 - A field without its source gives `unknown field`, not an empty result.
 - `avg_turnover_eur` is as old as the list of market values it is read from. It is empty where that list does not
-  have the listing, and for a few currencies
-  without a rate from the ECB, such as the pesos of Chile and Argentina. A filter on it removes those.
+  have the listing, and for a few currencies without a rate from the ECB, such as the pesos of Chile and Argentina. A filter on it removes those.
 - They exist for the latest year only.
 
 ## Limits

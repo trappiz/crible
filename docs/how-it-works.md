@@ -36,8 +36,8 @@ flowchart LR
 
 A few fields are worked out at that last step, when your own crible reads the snapshot: the turnover, the age of the
 price, the invest signal, and the [Swedish registers](guide/swedish-stocks.md#insiders-and-short-sellers) once you
-fetch them. So they work on the published dataset without computing it again, and the hosted screener, which reads the
-files itself, does not have them.
+fetch them. So they work on the published dataset without computing it again. The hosted screener reads the files itself
+and does not have these fields. It only shows the invest signal, in the company panel.
 
 ## The data
 
@@ -84,9 +84,9 @@ flowchart LR
   CAC 40 and the DAX 40. Where Yahoo has given no price, only the figures that need none are there.
 - **Daily prices** for about the last 400 days, worldwide, for the chart in the company panel.
 - **Private.** Saved presets, the watchlist and settings stay in your browser. Saved presets can leave it if you
-  choose [a storage of your own](guide/presets.md#keep-them-on-your-own-storage). One exception: when you open a company whose price is
-  not from today, the page asks Yahoo for a recent quote, directly or through a public relay, which then sees
-  the symbol.
+  choose [a storage of your own](guide/presets.md#keep-them-on-your-own-storage). One exception: when you open a
+  company whose price is not from today, the page asks Yahoo for a recent quote, directly or through a public
+  relay, which then sees the symbol.
 
 Nothing is held back from those who host crible themselves: it is the same code, and it has more there. [Among its
 peers](guide/company-panel.md#among-its-peers), the [fields above](guide/screening.md#fields-of-your-own-crible), alerts

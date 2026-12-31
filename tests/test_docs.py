@@ -13,13 +13,17 @@ from __future__ import annotations
 import os
 import re
 import shlex
+import textwrap
 import unicodedata
+from datetime import datetime, timezone
 from functools import cache
 from pathlib import Path
 from urllib.parse import unquote
+from zoneinfo import ZoneInfo
 
 import pytest
 import typer
+import yaml
 
 from crible.cli import app
 from crible.dsl.compiler import compile_query, compile_sort, field_kind
@@ -239,6 +243,28 @@ def test_every_preset_is_in_the_guide():
     page = (DOCS / "guide" / "presets.md").read_text(encoding="utf-8")
     listed = dict(re.findall(r"^\| `([a-z0-9-]+)` \| (.+?) \|", page, re.MULTILINE))
     assert listed == {preset.id: preset.name for preset in PRESETS.values()}
+
+
+def test_the_scheduled_examples_run_after_the_nightly_sync():
+    """Both say so, and an hour in Paris or Stockholm is another one in UTC in
+    summer: 7:30 there is half an hour before the sync."""
+    chart = ROOT / "charts" / "crible"
+    sync = yaml.safe_load((chart / "values.yaml").read_text(encoding="utf-8"))["sync"]
+    assert sync["timeZone"] == "Etc/UTC"
+    checked = 0
+    for page in (chart / "README.md", DOCS / "run" / "kubernetes.md"):
+        for block in re.findall(r"^ *```yaml\n(.*?)^ *```$", page.read_text(encoding="utf-8"), re.M | re.S):
+            jobs = yaml.safe_load(textwrap.dedent(block)).get("cronJobs") or {}
+            for name, job in jobs.items():
+                minute, hour = map(int, job["schedule"].split()[:2])
+                for month in (1, 7):
+                    local = datetime(2026, month, 5, hour, minute, tzinfo=ZoneInfo(job["timeZone"]))
+                    at = local.astimezone(timezone.utc)
+                    checked += 1
+                    assert at.hour > int(sync["schedule"].split()[1]), (
+                        f"{_name(page)}: {name} in month {month}"
+                    )
+    assert checked >= 10
 
 
 # --------------------------------------------------------------- the examples

@@ -56,4 +56,4 @@ le screener aujourd'hui — c'est de la dette de qualité et des extensions.
 ## Hors scope v1 (non-goals — ne pas faire sans re-spec)
 
 Technique / chartisme · portefeuille · backtesting · exécution d'ordres · temps réel ·
-multi-utilisateur / auth · apps mobiles.
+multi-utilisateur (rôles, comptes propres à crible ; la connexion OIDC, elle, existe : `docs/SSO.md`) · apps mobiles.

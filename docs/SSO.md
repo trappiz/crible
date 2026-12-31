@@ -34,7 +34,10 @@ https://crible.example.com/auth/callback
 ```
 
 If a value is missing or wrong, crible does not start, and the last line of its log says what to
-fix. It never starts open by mistake.
+fix.
+
+**Then check that it asks.** Open crible in a private window: it must show « Sign in to crible ». An image older than the
+sign-in (`v0.22.3` and before) does not know these variables and stays open to everyone, without an error.
 
 ## Variables
 
@@ -132,15 +135,19 @@ you need them too. `docker-compose.yml` does not pass this one: add it to the `a
 
 ## When it does not work
 
-`docker compose logs api` says why a sign-in was stopped.
+The log says why a sign-in was stopped: `docker compose logs api`, or on Kubernetes
+`kubectl -n crible logs deploy/crible -c api`.
 
 | What you see | What to check |
 | --- | --- |
 | crible does not start | The last line of the log names the variable. |
+| crible opens without asking | The image is older than the sign-in, or the variables do not reach the `api` container. |
 | "The identity provider does not answer" | Can the container reach the provider? Is its certificate known? |
 | "unexpected answer", and the log says `calls itself` | Copy the address from the log into `CRIBLE_OIDC_ISSUER`. |
 | "unexpected answer", and the log says `invalid_client` | The client ID or the secret. |
 | The provider complains about the redirect or callback address | It must be `CRIBLE_PUBLIC_URL` followed by `/auth/callback`. |
+| "The identity provider did not sign you in" | The provider refused. Is this person, or their group, allowed to use the client there? |
+| "This sign-in is no longer valid" | It took more than 10 minutes, or a second one was started. Try again. |
 | "This account may not open crible" | The lists, and whether the email is verified. |
 | "Sign-in refused", and the log says `ExpiredSignatureError` or `ImmatureSignatureError` | The clocks of the two machines. |
 | Everyone has to sign in again and again | Set `CRIBLE_SESSION_SECRET`. All copies of crible need the same one. |
