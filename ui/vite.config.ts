@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import extensions from "./duckdb-extensions.json";
+import { withSiteAddress } from "./site-address";
 
 const STATIC_MODE = (process.env.VITE_DATA_MODE ?? "api") === "static";
 
@@ -33,9 +34,18 @@ function selfHostDuckDbExtensions(): Plugin {
   };
 }
 
+// VITE_SITE_URL: the public address of a site that is not crible.maxgfr.fr, for
+// its canonical link and its previews. Unset, index.html stays as it is.
+function siteAddress(): Plugin {
+  return {
+    name: "crible-site-address",
+    transformIndexHtml: (html) => withSiteAddress(html, process.env.VITE_SITE_URL),
+  };
+}
+
 // FR-007 — SPA served by the FastAPI api service in production (ui/dist).
 // The GitHub Pages demo builds with VITE_DATA_MODE=static, at the root of its
-// own domain; VITE_BASE is for a site served from a folder.
+// own domain; VITE_BASE is for a site served from a folder (/crible/).
 export default defineConfig({
   base: process.env.VITE_BASE ?? "/",
   // literal replacement so the unused mode's client (and duckdb-wasm's ~77 MB
@@ -43,7 +53,7 @@ export default defineConfig({
   define: {
     "import.meta.env.VITE_DATA_MODE": JSON.stringify(process.env.VITE_DATA_MODE ?? "api"),
   },
-  plugins: [react(), selfHostDuckDbExtensions()],
+  plugins: [react(), siteAddress(), selfHostDuckDbExtensions()],
   server: {
     proxy: {
       "/api": "http://localhost:8000",
