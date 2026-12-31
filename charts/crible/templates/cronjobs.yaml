@@ -8,7 +8,7 @@
 {{- end }}
 {{- range $name, $job := .Values.cronJobs }}
 {{- if dig "enabled" true $job }}
-{{- $env := concat $.Values.extraEnv ($job.env | default list) }}
+{{- $env := include "crible.env" (list $.Values.extraEnv $job.env) | fromJsonArray }}
 ---
 # no second try: a command that failed halfway may have done half its work
 {{ include "crible.cronJob" (dict "root" $ "name" $name "schedule" $job.schedule "timeZone" ($job.timeZone | default "Etc/UTC") "args" $job.args "env" $env "resources" ($job.resources | default $.Values.resources) "backoffLimit" 0 "activeDeadlineSeconds" ($job.activeDeadlineSeconds | default 14400)) }}

@@ -2,8 +2,8 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "crible.fullname" . }}
-  namespace: {{ .Release.Namespace }}
+  name: {{ include "crible.fullname" . | quote }}
+  namespace: {{ .Release.Namespace | quote }}
   labels:
     {{- include "crible.labels" . | nindent 4 }}
     app.kubernetes.io/component: app
@@ -103,15 +103,10 @@ spec:
       containers:
         - name: api
           {{- include "crible.container" . | nindent 10 }}
-          {{- if or .Values.ui.customCss .Values.extraEnv }}
+          {{- $ui := ternary (list (dict "name" "CRIBLE_UI_DIST" "value" "/ui")) list (not (empty .Values.ui.customCss)) }}
+          {{- with include "crible.env" (list $ui .Values.extraEnv) | fromJsonArray }}
           env:
-            {{- if .Values.ui.customCss }}
-            - name: CRIBLE_UI_DIST
-              value: /ui
-            {{- end }}
-            {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
-            {{- end }}
           {{- end }}
           {{- with include "crible.envFrom" . }}
           {{- . | nindent 10 }}
@@ -151,22 +146,17 @@ spec:
         - name: ingest
           {{- include "crible.container" $ | nindent 10 }}
           command: ["crible", "ingest", "--loop"]
+          {{- $own := list
+            (dict "name" "CRIBLE_BUDGET_PER_HOUR" "value" (int64 .budgetPerHour | toString))
+            (dict "name" "CRIBLE_COMPUTE_WORKERS" "value" (int64 .computeWorkers | toString)) }}
+          {{- with .secUserAgent }}
+          {{- $own = append $own (dict "name" "CRIBLE_SEC_USER_AGENT" "value" .) }}
+          {{- end }}
+          {{- if .edgarBulk }}
+          {{- $own = append $own (dict "name" "CRIBLE_EDGAR_BULK" "value" "1") }}
+          {{- end }}
           env:
-            - name: CRIBLE_BUDGET_PER_HOUR
-              value: {{ int64 .budgetPerHour | quote }}
-            - name: CRIBLE_COMPUTE_WORKERS
-              value: {{ int64 .computeWorkers | quote }}
-            {{- with .secUserAgent }}
-            - name: CRIBLE_SEC_USER_AGENT
-              value: {{ . | quote }}
-            {{- end }}
-            {{- if .edgarBulk }}
-            - name: CRIBLE_EDGAR_BULK
-              value: "1"
-            {{- end }}
-            {{- with concat $.Values.extraEnv .env }}
-            {{- toYaml . | nindent 12 }}
-            {{- end }}
+            {{- include "crible.env" (list $own $.Values.extraEnv .env) | fromJsonArray | toYaml | nindent 12 }}
           {{- with include "crible.envFrom" $ }}
           {{- . | nindent 10 }}
           {{- end }}

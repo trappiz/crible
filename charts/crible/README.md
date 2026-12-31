@@ -180,6 +180,9 @@ envFrom:
 
 Restart the pod yourself after you change the Secret.
 
+A variable the chart sets itself wins over the Secret. That goes for `ingest.budgetPerHour` and
+`ingest.computeWorkers`, which always have a value: change those in the values.
+
 ## Values
 
 | Value | Default | What it does |

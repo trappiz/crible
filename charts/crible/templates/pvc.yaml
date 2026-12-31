@@ -4,17 +4,13 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: {{ include "crible.fullname" $ }}-data
-  namespace: {{ $.Release.Namespace }}
+  namespace: {{ $.Release.Namespace | quote }}
   labels:
     {{- include "crible.labels" $ | nindent 4 }}
-  {{- if or .keep .annotations }}
+  {{- $keep := ternary (dict "helm.sh/resource-policy" "keep") dict (.keep | default false) }}
+  {{- with merge $keep (.annotations | default dict) }}
   annotations:
-    {{- if .keep }}
-    helm.sh/resource-policy: keep
-    {{- end }}
-    {{- with .annotations }}
     {{- toYaml . | nindent 4 }}
-    {{- end }}
   {{- end }}
 spec:
   accessModes:
@@ -22,7 +18,7 @@ spec:
   {{- if eq .storageClass "-" }}
   storageClassName: ""
   {{- else if .storageClass }}
-  storageClassName: {{ .storageClass }}
+  storageClassName: {{ .storageClass | quote }}
   {{- end }}
   resources:
     requests:

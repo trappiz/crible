@@ -20,9 +20,10 @@ jobs apart, stays whole. */}}
 {{- printf "%s-%s" (include "crible.fullname" .root | trunc $room | trimSuffix "-") .name }}
 {{- end }}
 
+{{/* Quoted: a release may be called 2024, and a label is never a number. */}}
 {{- define "crible.instanceLabels" -}}
-app.kubernetes.io/name: {{ include "crible.name" . }}
-app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/name: {{ include "crible.name" . | quote }}
+app.kubernetes.io/instance: {{ .Release.Name | quote }}
 {{- end }}
 
 {{/* What the Service, the Deployment and the jobs' affinity look for. The pods
@@ -104,7 +105,7 @@ envFrom:
 - name: data
   {{- if .Values.persistence.enabled }}
   persistentVolumeClaim:
-    claimName: {{ .Values.persistence.existingClaim | default (printf "%s-data" (include "crible.fullname" .)) }}
+    claimName: {{ .Values.persistence.existingClaim | default (printf "%s-data" (include "crible.fullname" .)) | quote }}
   {{- else }}
   emptyDir: {}
   {{- end }}
@@ -117,13 +118,33 @@ envFrom:
 {{- end }}
 {{- end }}
 
+{{/* Lists of environment variables put together. Of two with the same name only
+the last is kept: a server-side apply, the default of Helm 4, refuses both. */}}
+{{- define "crible.env" -}}
+{{- $last := dict }}
+{{- $all := list }}
+{{- range . }}
+{{- range . }}
+{{- $_ := set $last .name (len $all) }}
+{{- $all = append $all . }}
+{{- end }}
+{{- end }}
+{{- $env := list }}
+{{- range $i, $var := $all }}
+{{- if eq $i (get $last $var.name) }}
+{{- $env = append $env $var }}
+{{- end }}
+{{- end }}
+{{- toJson $env }}
+{{- end }}
+
 {{/* The environment of a command that downloads the published dataset. */}}
 {{- define "crible.datasetEnv" -}}
 {{- $env := list }}
 {{- with .Values.bootstrap.repo }}
 {{- $env = append $env (dict "name" "CRIBLE_DATA_REPO" "value" .) }}
 {{- end }}
-{{- concat $env .Values.extraEnv | toJson }}
+{{- include "crible.env" (list $env .Values.extraEnv) }}
 {{- end }}
 
 {{/* A CronJob on the app's volume: root, name, schedule, timeZone, args, env,
@@ -134,7 +155,7 @@ apiVersion: batch/v1
 kind: CronJob
 metadata:
   name: {{ include "crible.cronJobName" . }}
-  namespace: {{ $root.Release.Namespace }}
+  namespace: {{ $root.Release.Namespace | quote }}
   labels:
     {{- include "crible.labels" $root | nindent 4 }}
     app.kubernetes.io/component: job-{{ .name }}

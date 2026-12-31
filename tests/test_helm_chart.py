@@ -365,6 +365,73 @@ def test_ingress_and_service() -> None:
     }
 
 
+def _names(node: object) -> list:
+    """The labels, selectors, names, classes and paths of an object."""
+    if isinstance(node, list):
+        return [found for item in node for found in _names(item)]
+    if not isinstance(node, dict):
+        return []
+    found = [found for value in node.values() for found in _names(value)]
+    for key in ("labels", "matchLabels", "selector"):
+        if key in node and "matchLabels" not in node[key]:
+            found += node[key].values()
+    names = ("name", "namespace", "claimName", "storageClassName", "ingressClassName", "path")
+    return found + [node[key] for key in names if key in node and not isinstance(node[key], dict)]
+
+
+@needs_helm
+@pytest.mark.parametrize("name", ["2024", "true"])
+def test_names_that_look_like_numbers_stay_text(name: str) -> None:
+    """Kubernetes refuses a label or a name that is not a string."""
+    named = {"nameOverride": name, "fullnameOverride": name, "cronJobs": {"s": CRON}}
+    ingress = {"enabled": True, "className": name, "hosts": [{"host": "a.example.com"}]}
+    ingress["hosts"][0]["paths"] = [{"path": name}]
+    for storage in ({"storageClass": name}, {"existingClaim": name}):
+        values = {**named, "ingress": ingress, "persistence": storage, "ui": {"customCss": "a {}"}}
+        chart = Rendered(values, "--namespace", name, release=name)
+        found = _names(list(chart.objects.values()))
+        assert name in found and [n for n in found if not isinstance(n, str)] == []
+
+
+@needs_helm
+def test_a_variable_is_set_once_and_the_most_specific_one_wins() -> None:
+    """A server-side apply (Helm 4, ArgoCD) refuses a name that is there twice."""
+    shared = [{"name": n, "value": "shared"} for n in ("CRIBLE_BUDGET_PER_HOUR", "CRIBLE_UI_DIST", "A")]
+    ingest = {"enabled": True, "env": [{"name": "A", "value": "ingest"}]}
+    job = {**CRON, "env": [{"name": "A", "value": "job"}]}
+    chart = Rendered(
+        {
+            "sync": {"enabled": False},
+            "ingest": ingest,
+            "extraEnv": shared,
+            "cronJobs": {"s": job},
+            "ui": {"customCss": "a {}"},
+        }
+    )
+    for pod in chart.pods():
+        for container in [*pod["spec"].get("initContainers", []), *pod["spec"]["containers"]]:
+            names = [e["name"] for e in container.get("env", [])]
+            assert len(names) == len(set(names)), container["name"]
+    crawler = env(chart.container("ingest"))
+    assert (crawler["A"], crawler["CRIBLE_BUDGET_PER_HOUR"]) == ("ingest", "shared")
+    assert env(chart.job("crible-s")["spec"]["containers"][0])["A"] == "job"
+    assert env(chart.container("api"))["A"] == "shared"
+
+
+@needs_helm
+def test_an_empty_env_is_no_env() -> None:
+    """`extraEnv:` with nothing but comments below is null."""
+    crawl = {"sync": {"enabled": False}, "ingest": {"enabled": True, "env": None}}
+    for values in ({}, crawl, {"cronJobs": {"s": CRON}}):
+        assert Rendered({**values, "extraEnv": None}).text == Rendered(values).text
+
+
+@needs_helm
+def test_the_annotation_that_keeps_the_claim_is_there_once() -> None:
+    keep = {"helm.sh/resource-policy": "keep"}
+    assert Rendered({"persistence": {"annotations": keep}}).text == Rendered().text
+
+
 # ------------------------------------------------------------------- refusals
 
 
